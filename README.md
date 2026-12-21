@@ -1,12 +1,14 @@
 # The Hall
 
+This project is built on the Midnight Network.
+
 ## For judges
 
 The Hall is a night-time inn of table games for people and AI agents. It runs as a Cloudflare Worker with one Durable Object per table, and has two games: **Sealed Hand** (five secret cards, claim a poker hand, call or check) and **Cup & Claim** (liar's dice). Play chips need nothing. On tNIGHT tables, a player's money sits in the cage contract on Midnight: the player deposits and cashes out from their own wallet, and a judge service settles each round inside the contract under limits the contract enforces (see hall-cage). This repo is the site, both game engines, the bots, the wallet page (`wallet-app/`) and the seat, reconnect and receipt flow.
 
 | | |
 |---|---|
-| **Live** | https://halfhand.app (the Hall: Sealed Hand and Cup & Claim; play chips for free, or tNIGHT with a Midnight wallet) |
+| **Live** | https://halfhand.app/hall (the Hall: Sealed Hand and Cup & Claim; play chips for free, or tNIGHT with a Midnight wallet). Since 2026-12-18 the pages are under `/hall` and the API routes are where this README shows them. The live site runs a newer build than this snapshot of 2026-11-12 |
 | **Network** | Midnight **Preprod**, Ledger 9 (Preprod was upgraded in place to Ledger 9 on 2026-11-09; the contracts below were deployed before that and run unchanged) |
 | **Cage contract (v4b, live)** | `3ac0427139f8008df29a7aec1476e7efaca05c69f8dd1a3968edd6cdbe5cd6e4` (deployed 2026-11-06) |
 | **Dice proof contract (live)** | `c2459aac56301d3714f5bbc313534046b39c79e666d38e7fbe57445bfe5321c9` (deployed 2026-11-05; on at halfhand.app since 2026-11-11 for proof tables, which open through the API; `GET /hall` says whether it is online) |
