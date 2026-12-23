@@ -877,7 +877,7 @@ function soloTable() {
 
 const HOUR = 60 * 60_000;
 
-test('solo: one human against the house has no turn timer: the table waits, nobody is marked away; untouched for 30 minutes, the seat stands up and the stack goes home (The owner, 11-07)', () => {
+test('solo: one human against the house has no turn timer: the table waits, nobody is marked away; untouched for 30 minutes, the seat stands up and the stack goes home (Beo, 11-07)', () => {
   const s = soloTable();
   assert.equal(isSolo(s), true);
   assert.equal(s.deadline, null);

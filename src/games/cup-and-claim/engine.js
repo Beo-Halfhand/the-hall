@@ -706,7 +706,7 @@ function markAway(s, seat, ctx) {
 const awayLimit = (s) => s.cfg.awayStandMs ?? DEFAULTS.awayStandMs;
 const awaySeats = (s) => seatIds(s).filter((i) => s.seats[i].away && !s.seats[i].left && !s.seats[i].leaving && !s.seats[i].bot);
 
-/** A chips seat left untouched at a solo table stands up after awayStandMs with no move of theirs (The owner, 11-07). See sealed-hand/engine.js. */
+/** A chips seat left untouched at a solo table stands up after awayStandMs with no move of theirs (Beo, 11-07). See sealed-hand/engine.js. */
 function soloIdleStandAt(s) {
   if (s.cage || s.phase === 'over' || !isSolo(s) || s.lastHumanAt == null) return null;
   const human = humanSeats(s).find((x) => !x.leaving && !x.standing);

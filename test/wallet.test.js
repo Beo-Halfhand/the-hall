@@ -129,7 +129,7 @@ test('the wallet page is off unless the config turns it on: staging, preview and
 });
 
 test('the cage page is for the door only: topping up and cashing out. Every way to a seat is the table page, which seats a player in place', () => {
-  for (const f of ['public/index.html', 'public/table.html', 'public/js/settings.js']) assert.ok(!/\/wallet\b|wallet\.html/.test(readFileSync(f, 'utf8')), f);
+  for (const f of ['public/hall.html', 'public/table.html', 'public/js/settings.js']) assert.ok(!/\/wallet\b|wallet\.html/.test(readFileSync(f, 'utf8')), f);
   const room = readFileSync('public/js/room.js', 'utf8');
   const links = room.match(/\/wallet\b[^`'"]*/g);
   assert.equal(links.length, 5, 'the cage hotspot, the tNIGHT greeting’s two (bring, and top up or cash out), the choice on arrival, and the switch from chips');

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Cuts the owner's two Grok dice cups (11-06) out of their black backgrounds, for Cup & Claim's table and your cup panel.
+"""Cuts Beo's two Grok dice cups (11-06) out of their black backgrounds, for Cup & Claim's table and your cup panel.
 
 In:  art-source/cups/2026-11-06-dice-cup-down-grok-A.png   the cup turned down over the dice: covered, in play
      art-source/cups/2026-11-06-dice-cup-upright-grok.png  the cup stood up, mouth open: lifted, the dice revealed
-     (both kept exactly as the owner made them)
+     (both kept exactly as Beo made them)
 Out: public/art/dice/cup-down.webp and cup-up.webp (with alpha), and lossless PNG copies beside the sources.
 
 The cut: the subject is everything brighter than the near-black background (low enough to keep the leather's shadowed

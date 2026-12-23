@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "The cage's contract code for the wallet page: runs the circuits in the browser, and Lace proves, balances and submits. Preprod only. Ledger 9 (11-09): Midnight.js 5, DApp Connector API 4.1.0; cage4 and dice-proof stay ledger 8 contracts on their deployed 0.31.1 builds (runtime 0.16.0).",
+  "description": "The cage's contract code for the wallet page: runs the circuits in the browser, and the wallet balances and submits; it proves too when it has getProvingProvider (1AM), else the page proves on the local proof server the wallet names (Lace, 11-12). Preprod only. Ledger 9 (11-09): Midnight.js 5, DApp Connector API 4.1.0; cage4 and dice-proof stay ledger 8 contracts on their deployed 0.31.1 builds (runtime 0.16.0).",
   "scripts": {
     "build": "node scripts/copy-contract.mjs && vite build"
   },
@@ -12,6 +12,7 @@
     "@midnight-ntwrk/midnight-js-contracts": "5.0.0",
     "@midnight-ntwrk/midnight-js-dapp-connector-proof-provider": "5.0.0",
     "@midnight-ntwrk/midnight-js-fetch-zk-config-provider": "5.0.0",
+    "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.0",
     "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "5.0.0",
     "@midnight-ntwrk/midnight-js-protocol": "5.0.0",
     "@midnight-ntwrk/midnight-js-types": "5.0.0",
@@ -22,7 +23,6 @@
     "events": "3.3.0"
   },
   "devDependencies": {
-    "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.0",
     "@midnight-ntwrk/midnight-js-node-zk-config-provider": "5.0.0",
     "@midnight-ntwrk/testkit-js": "5.0.0",
     "@midnightntwrk/wallet-sdk": "2.0.0",

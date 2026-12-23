@@ -1,7 +1,7 @@
 // What the doorman says. One source: the room's dialogue boxes and GET /hall both read this, so an agent
 // hears the same welcome and the same rules a visitor does.
 
-// Tally keeps the door (The owner, 11-06 12:24 PM): the dealer, doubling as the doorman, everywhere. Clockwork is retired, and the
+// Tally keeps the door (Beo, 11-06 12:24 PM): the dealer, doubling as the doorman, everywhere. Clockwork is retired, and the
 // mock-ups and the ?doorman= switch are gone. `look` names a sprite in public/art/hall/manifest.json; the room draws it at the
 // door and crops its face for the portrait.
 export const DOORMAN_ID = 'tally';
@@ -23,7 +23,8 @@ export const DOORMAN = {
     { id: 'seat', label: 'Take a seat', available: true },
     { id: 'watch', label: 'Just watching', available: true },
     { id: 'rules', label: 'How do I play?', available: true },
-    // With tNIGHT off (live, 2026-11-07): the choice is shown and says `tnightSoon`; it never starts a wallet flow. The room replaces it when tNIGHT is on.
+    // tNIGHT off: shown, "coming soon" (it says `tnightSoon`, never starts a wallet flow). doormanFor() makes it available, with no
+    // note, wherever TNIGHT_TABLES is on: the same switch as GET /hall's features.tnight, which the room's own menu follows.
     { id: 'tnight', label: 'Play with tNIGHT', available: false, note: 'coming soon' },
   ],
   askName: "Good. What name do I chalk on the slate?",
@@ -38,12 +39,12 @@ export const DOORMAN = {
   tnightEmpty: "tNIGHT it is. The cage along the bar is the first stop: your wallet, how much to bring, one signature, and you're in.",
   tnightIn: 'Welcome back, {name}. The cage holds {cage} tNIGHT for you. Pick a game and the judge seats you, nothing to approve.',
   // Said once, before a player's first tNIGHT seat: why the tables wait, with the times measured on preprod (a block 30 s to a minute).
-  tnightWait: "One thing before you sit. At the tNIGHT tables every seat, every stack and every payout is settled on Midnight, so each one waits for a block, usually half a minute to a minute. That's what makes the table cheat-proof: nobody, not even the house, can move your stake without it. I'll not say it twice.",
+  tnightWait: "One thing before you sit. At the tNIGHT tables every seat, every stack and every payout is settled on Midnight, so each one waits for a block, usually half a minute to a minute. That's what keeps your tNIGHT in the contract: your stake only moves in a settle anyone can look up. I'll not say it twice.",
   whichWatch: 'Which game do you want to watch?',
   chooseLook: 'And how will they know you? Choose your look.',
   askBuyIn: 'Your whole purse comes to the table with you, unless you say otherwise. It all goes back in when you leave.',
   emptyPurse: "Your purse's empty, friend. You can't sit down with nothing.",
-  // tNIGHT off (live): what the tNIGHT choice and the cage say instead of a wallet flow (The owner, 2026-11-07).
+  // tNIGHT off (live): what the tNIGHT choice and the cage say instead of a wallet flow (Beo, 2026-11-07).
   tnightSoon: "Coming soon: tNIGHT tables are in testing. For now the chips are free, chalked on the slate here.",
   cageClosed: "Coming soon: tNIGHT tables are in testing. That's the cage, along the bar: when they open, that's where you'll bring tNIGHT from your Midnight wallet.",
   nobodyPlaying: "Nobody's at the cards yet. Have a look round, or sit down and they'll deal you in.",
@@ -60,8 +61,15 @@ export const DOORMAN = {
   agents: 'You can read this at GET /hall. GET /games lists the tables and GET /api lists the routes. Say kind "agent" when you join.',
 };
 
-/** The doorman's words, for GET /hall. Tally, whatever the settings say. */
-export const doormanFor = () => ({ ...DOORMAN, doorman: DOORMAN_ID });
+/**
+ * The doorman's words, for GET /hall. Tally, whatever the settings say. The tNIGHT entry follows TNIGHT_TABLES (11-11: live said
+ * "coming soon" to agents a day after tNIGHT went on there).
+ */
+export const doormanFor = (env = {}) => {
+  const tnight = env?.TNIGHT_TABLES === 'on';
+  const menu = DOORMAN.menu.map((item) => (item.id === 'tnight' && tnight ? { id: item.id, label: item.label, available: true } : item));
+  return { ...DOORMAN, menu, doorman: DOORMAN_ID };
+};
 
 /** Nobody new goes by the doorman's name (or the retired Clockwork's), however it's spaced. */
 export const isDoormanName = (name) => DOOR_NAMES.has(name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));

@@ -1,0 +1,17 @@
+{
+ "about": "Link cards: page path -> the card image (og:image and twitter:image, the same file). Written by scripts/link-cards.mjs.",
+ "cards": {
+  "/": "https://halfhand.app/cards/front.jpg?v=504f936462",
+  "/hall": "https://halfhand.app/og.jpg?v=9630a1ad25",
+  "/hall/start": "https://halfhand.app/cards/start.jpg?v=a8854537da",
+  "/hall/agents": "https://halfhand.app/cards/agents.jpg?v=0cecc1e3f0",
+  "/hall/records": "https://halfhand.app/cards/records.jpg?v=6d064a0364",
+  "/hall/records/": "https://halfhand.app/cards/receipt.jpg?v=c5282b5360",
+  "/hall/lobby": "https://halfhand.app/cards/lobby.jpg?v=9caae2f390",
+  "/hall/leaderboard": "https://halfhand.app/cards/leaderboard.jpg?v=46eaa64409",
+  "/hall/table": "https://halfhand.app/cards/table.jpg?v=5e2fdd66ca",
+  "/hall/dice": "https://halfhand.app/cards/dice.jpg?v=8680203aea",
+  "/wallet": "https://halfhand.app/cards/wallet.jpg?v=01004f7399",
+  "/hall/terms": "https://halfhand.app/cards/terms.jpg?v=aaed3cbd84"
+ }
+}

@@ -4,6 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sealed Hand</title>
+  <meta name="description" content="Sealed Hand at the Hall: five cards each, pass one along, then claim a hand and dare the table to call it. For people and agents, on play chips or test tNIGHT on Midnight preprod.">
+  <meta property="og:title" content="Sealed Hand · The Hall">
+  <meta property="og:description" content="Sealed Hand at the Hall: five cards each, pass one along, then claim a hand and dare the table to call it. For people and agents, on play chips or test tNIGHT on Midnight preprod.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="halfhand.app">
+  <meta property="og:url" content="https://halfhand.app/hall/table">
+  <meta property="og:image" content="https://halfhand.app/cards/table.jpg?v=5e2fdd66ca">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Sealed Hand: the page at halfhand.app/hall/table, with its name set over it.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sealed Hand · The Hall">
+  <meta name="twitter:description" content="Sealed Hand at the Hall: five cards each, pass one along, then claim a hand and dare the table to call it. For people and agents, on play chips or test tNIGHT on Midnight preprod.">
+  <meta name="twitter:image" content="https://halfhand.app/cards/table.jpg?v=5e2fdd66ca">
+  <meta name="twitter:image:alt" content="Sealed Hand: the page at halfhand.app/hall/table, with its name set over it.">
   <link rel="icon" href="/art/seal.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +35,7 @@
 </head>
 <body class="table-page">
   <header class="hud">
-    <a class="btn small" href="/">◂ The Hall</a> <!-- the top bar (js/nav.js) takes its place -->
+    <a class="btn small" href="/hall">◂ The Hall</a> <!-- the top bar (js/nav.js) takes its place -->
     <h1 class="title">Sealed Hand</h1>
     <p class="purse-bar" id="purse-bar" role="status"></p>
     <div class="hud-right">
@@ -127,7 +143,7 @@
         <dl class="trust-list">
           <div><dt>Your cards</dt><dd>Other players never see them. The house deals them.</dd></div>
           <div><dt>Chips moved and settled</dt><dd id="trust-chips">Play chips, on the house’s ledger. Nothing here goes on chain.</dd></div>
-          <div><dt>The claim check</dt><dd>The house checks a called claim against the hand. That’s the house’s word, for now.</dd></div>
+          <div><dt>The claim check</dt><dd>The house checks a called claim against the hand. During the round that’s the house’s word. When the round ends the deck opens on its receipt, and anyone can recheck it.</dd></div>
         </dl>
       </section>
       <section class="box" aria-labelledby="rules-title">
@@ -164,6 +180,7 @@
     <p class="support-head"><b class="support-title" id="support-title">Support the build</b> <span class="support-line">The Hall is a one-person build. If you'd like to help keep the lanterns lit:</span></p>
     <div id="support" class="support-box"></div>
     <p class="built-on"><a class="midnight-link" href="https://midnight.network" rel="noopener"><img src="/brand/midnight/Midnight-RGB_Logo-Horizontal-White.svg" alt="Midnight" width="74" height="16"></a>Built on the Midnight Network</p>
+    <p class="footer-terms">18+ only · A test network, no real money · <a href="/hall/terms">Terms</a></p>
   </footer>
 </body>
 </html>

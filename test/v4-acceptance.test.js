@@ -1,4 +1,4 @@
-// The owner's acceptance test, and the count of wallet prompts. The real pages in Chrome, the real Worker on a local `wrangler dev`, the real judge cycle from sealed-cage, and
+// Beo's acceptance test, and the count of wallet prompts. The real pages in Chrome, the real Worker on a local `wrangler dev`, the real judge cycle from sealed-cage, and
 // the real v4 circuits in the contract's simulator. The only stand-ins are the wallet and the proofs. No network, and nothing on preprod.
 //
 // Needs a sealed-cage checkout on v4b-wire with the contract compiled: SEALED_CAGE_DIR, default ../sealed-cage-v4b-wire.
@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -171,7 +170,7 @@ async function person() {
   await context.exposeFunction('__sim', (json) => simAnswer(json));
   await context.addInitScript(WALLET(PAYOUT));
   // A saved player, as every tNIGHT visitor has since the Hall asks who first (11-10): a seat is never asked for without a valid avatar.
-  const saved = await jfetch('POST', '/players', { body: { name: 'The owner' } });
+  const saved = await jfetch('POST', '/players', { body: { name: 'Beo' } });
   await context.addInitScript((t) => { try { localStorage.setItem('hall.player', t); } catch { /* storage off */ } }, saved.body.token);
   // No deal show (as the other browser suites): the helper plays a round in about a second, faster than the deal animation, and the pass
   // log the animation holds back then drops in above Leave as the round settles (11-10, the third cause of "no good permit" flaking).
@@ -257,7 +256,7 @@ const sitFromTile = async (page, tnight, { name } = {}) => {
   await page.click('#buy-go');
 };
 
-test('The owner\'s acceptance: dice, leave, cards, sit, play, back to dice, with no wallet prompts after the first visit. Then a top up and a cash out, counted', { skip: !here && 'no compiled cage-v4 checkout', timeout: 420000 }, async () => {
+test('Beo\'s acceptance: dice, leave, cards, sit, play, back to dice, with no wallet prompts after the first visit. Then a top up and a cash out, counted', { skip: !here && 'no compiled cage-v4 checkout', timeout: 420000 }, async () => {
   const { newPage, errors } = await person();
 
   // A seat has a typical time. A deposit, this early, doesn't.
@@ -270,7 +269,7 @@ test('The owner\'s acceptance: dice, leave, cards, sit, play, back to dice, with
   await page.goto(`${BASE}${dice.page}?id=${dice.id}`);
   await page.waitForSelector(LACE, { timeout: 30000 });
   await page.click(LACE);
-  await sitFromTile(page, 50, { name: 'The owner' });
+  await sitFromTile(page, 50, { name: 'Beo' });
   const diceToken = await tokenAt(page, dice);
   let spent = since(mark);
   counts['first visit'] = total(spent);
@@ -383,7 +382,7 @@ test('The owner\'s acceptance: dice, leave, cards, sit, play, back to dice, with
   assert.match(await page.textContent('.result-card[data-action="move"] .result-says'), /both tables/);
   assert.match(await page.getAttribute('.result-card[data-action="move"] a', 'href'), /transactions\/hash-tx\d+$/);
   const old = (await jfetch('GET', `${cards.api}/${cards.id}`)).body;
-  assert.ok(old.seats.find((x) => x.name === 'The owner').left);
+  assert.ok(old.seats.find((x) => x.name === 'Beo').left);
   assert.ok(dice2.id);
 
   // ---------- top up from the seat: leave, the judge frees it, one deposit with a new cap, and the table has moved on so the seat comes next

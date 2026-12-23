@@ -1,4 +1,4 @@
-// The table page on a wide screen (11-10, the owner's full run): the tiles (claims or the call, who you're trusting, how to play, the talk)
+// The table page on a wide screen (11-10, Beo's full run): the tiles (claims or the call, who you're trusting, how to play, the talk)
 // sat under a dead band beside a short hand. From 1280 they are the middle column's, straight under the hand; under 1280 and on a
 // phone, as before. Both games.
 //   WIDE_PORT=8937 node --test test/wide-layout-browser.test.js
@@ -67,7 +67,7 @@ test('cup-and-claim: from 1280 the table art fills its column (as Sealed Hand\'s
     const ctx = await browser.newContext({ viewport: { width, height }, ...(width < 980 ? { isMobile: true, hasTouch: true } : {}), serviceWorkers: 'block' });
     await ctx.addInitScript(([p, i, s]) => { localStorage.setItem('hall.player', p); localStorage.setItem(`hall.seat.${i}`, s); localStorage.setItem('hall.dealShow', 'off'); localStorage.setItem('hall.guide.seen', '1'); localStorage.setItem('hall.dice.guided', '1'); }, [A.token, t.id, sa.token]);
     const page = await ctx.newPage();
-    await page.goto(`${BASE}/dice?id=${t.id}`);
+    await page.goto(`${BASE}/hall/dice?id=${t.id}`);
     await page.waitForSelector('.table-cup', { state: 'attached', timeout: 20000 });
     await page.waitForTimeout(600);
     const m = await page.evaluate(() => {

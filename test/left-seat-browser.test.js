@@ -34,7 +34,7 @@ async function pageAs(player, id, seatToken, G, viewport = { width: 1280, height
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/hall`);
   await page.evaluate(([p, i, t]) => { localStorage.setItem('hall.player', p); localStorage.setItem(`hall.seat.${i}`, t); }, [player.token, id, seatToken]);
   await page.goto(`${BASE}${G.page}?id=${id}`);
   await page.waitForSelector('#leave:not([hidden])', { timeout: 20000 });

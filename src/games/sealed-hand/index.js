@@ -99,7 +99,7 @@ export const sealedHand = {
   status: 'live',
   art: 'cards',
   blurb: 'Five secret cards. Claim, call or check.',
-  page: '/table',
+  page: '/hall/table', // the Hall's pages are under /hall since 12-18
   api: '/tables',
   binding: 'TABLE',
   seats: DEFAULTS.seats,

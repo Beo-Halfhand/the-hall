@@ -2,8 +2,8 @@
 // table with room. No Worker imports, so the Directory and the unit tests can both use it. The routes are in lobby.js.
 
 export const LOBBY_GAMES = {
-  'sealed-hand': { name: 'Sealed Hand', page: '/table', api: '/tables', binding: 'TABLE', seats: [4, 4], aliases: ['cards', 'sh'] },
-  'cup-and-claim': { name: 'Cup & Claim', page: '/dice', api: '/dice-tables', binding: 'DICE_TABLE', seats: [2, 6], aliases: ['dice', 'cc'] },
+  'sealed-hand': { name: 'Sealed Hand', page: '/hall/table', api: '/tables', binding: 'TABLE', seats: [4, 4], aliases: ['cards', 'sh'] },
+  'cup-and-claim': { name: 'Cup & Claim', page: '/hall/dice', api: '/dice-tables', binding: 'DICE_TABLE', seats: [2, 6], aliases: ['dice', 'cc'] },
 };
 
 /** A game id from a name or a short alias ("dice", "cards"), or null. */

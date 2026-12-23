@@ -7,6 +7,9 @@ import { h, receiptBoxes, statusLine } from './receipt-view.js';
 let dialog = null;
 let state = { checked: false };
 let showing = null; // the href of the record in the window, while it is open
+// Since 12-18 a round's full page is under /hall (/hall/records/…, /hall/receipt/…); its JSON stayed at the old address. Either form may come in.
+const dataOf = (href) => href.replace(/^\/hall(?=\/(records|receipt)\/)/, '');
+const pageOf = (href) => (/^\/(records|receipt)\//.test(href) ? `/hall${href}` : href);
 let opener = null;
 
 function build() {
@@ -25,14 +28,14 @@ function build() {
 }
 
 async function fill(href, label) {
-  const res = await fetch(`${href}.json`, { cache: 'no-store' }).catch(() => null);
+  const res = await fetch(`${dataOf(href)}.json`, { cache: 'no-store' }).catch(() => null);
   if (showing !== href) return;
   if (!res?.ok) { dialog.querySelector('#rw-sub').textContent = 'The record isn’t in the book yet. Try again in a moment, or open the full page.'; return; }
   const r = await res.json();
   if (showing !== href) return;
   dialog.querySelector('#rw-title').textContent = `This round’s receipt · ${label ?? r.label}`;
   dialog.querySelector('#rw-sub').textContent = `${r.label}. ${statusLine(r)}`;
-  dialog.querySelector('#rw-body').replaceChildren(...receiptBoxes(r, { jsonHref: `${href}.json` }, state));
+  dialog.querySelector('#rw-body').replaceChildren(...receiptBoxes(r, { jsonHref: `${dataOf(href)}.json` }, state));
   if (r.status === 'posted' || ((r.status === 'opened' || r.status === 'over') && r.kind !== 'play')) setTimeout(() => { if (showing === href && dialog.open) fill(href, label); }, 8000); // still growing: a settle transaction may land
 }
 
@@ -45,7 +48,7 @@ export function openReceiptWindow({ href, label }) {
   dialog.querySelector('#rw-title').textContent = `This round’s receipt${label ? ` · ${label}` : ''}`;
   dialog.querySelector('#rw-sub').textContent = 'Reading the record…';
   dialog.querySelector('#rw-body').replaceChildren();
-  dialog.querySelector('#rw-full').href = href;
+  dialog.querySelector('#rw-full').href = pageOf(href);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   dialog.querySelector('#rw-close').focus({ preventScroll: true });

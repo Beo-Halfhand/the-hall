@@ -58,10 +58,15 @@ const entry = ({ name = 'lace', rdns = 'io.lace.wallet', apiVersion = '4.0.1', i
     window.__connected.push(${JSON.stringify(rdns)});
     ${o.connect ?? ''}
     if (${JSON.stringify(o.refuse ?? false)}) throw new Error('Unsupported network ' + network);
+    if (${JSON.stringify(o.refuseCode ?? null)}) throw Object.assign(new Error(${JSON.stringify(o.refuseReason ?? 'refused')}), { type: 'DAppConnectorAPIError', code: ${JSON.stringify(o.refuseCode ?? null)}, reason: ${JSON.stringify(o.refuseReason ?? 'refused')} });
     // Each connect() is a new connector. A "restart" (window.__deadBelow) kills every connector made before it, as Lace's background
     // restarting does (11-09): only a fresh connect() gives one that works.
     const gen = (window.__gen = (window.__gen ?? 0) + 1);
-    const dead = () => { if ((window.__deadBelow ?? 0) >= gen) throw new Error(window.__SHUTDOWN); };
+    const dead = () => {
+      if ((window.__deadBelow ?? 0) >= gen) throw new Error(window.__SHUTDOWN);
+      // Lace 2.5.1's per-request lock check (dapp-connector.ts ensureWalletUnlocked), after connect() has granted: Rejected, its exact words.
+      if (window.__locked > 0) { if (typeof window.__locked === 'number' && window.__locked < 1e9) window.__locked -= 1; throw Object.assign(new Error('Wallet is locked. Please unlock the wallet first.'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'Wallet is locked. Please unlock the wallet first.' }); }
+    };
     return {
       __gen: gen,
       getConnectionStatus: async () => {
@@ -73,7 +78,7 @@ const entry = ({ name = 'lace', rdns = 'io.lace.wallet', apiVersion = '4.0.1', i
       getDustAddress: async () => ({ dustAddress: 'mn_dust_preprod1qqqqtest' }),
       getUnshieldedBalances: async () => { dead(); return { ['0'.repeat(64)]: window.__night ?? 5000000000n }; }, // a deposit or a withdraw in the stub cage moves it, as a real wallet would
       getDustBalance: async () => ({ balance: ${o.dust ?? '2500000000000000'}n, cap: 25000000000000000000n }),
-      getProvingProvider: async () => ({}),
+      ${o.noProvingProvider ? '' : 'getProvingProvider: async () => ({}),'}
       signData: async (data, options) => {
         window.__signed = { data, options };
         if (window.__refuseSign) throw new Error('declined');
@@ -113,6 +118,7 @@ const STUB_CAGE = `
         sent = step === 'lost-after-send';
         if (step === 'restarted') { window.__deadBelow = window.__apis.at(-1).__gen; throw new Error(window.__SHUTDOWN); }
         if (step === 'odd') throw new Error('something odd happened');
+        if (step === 'rejected-locked') throw Object.assign(new Error('Wallet is locked. Please unlock the wallet first.'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'Wallet is locked. Please unlock the wallet first.' });
         if (step.startsWith('lost')) throw Object.assign(new Error('Wallet UI disconnected'), { code: 'Disconnected' });
         if (circuit === 'deposit') window.__cage.balance += args[1];
         return { blockHeight: 42, status: 'SucceedEntirely', txHash: 'cafe' };
@@ -128,8 +134,10 @@ async function savePlayer(context, name = 'Tester') {
   return saved;
 }
 
-async function open(script, { indexerOk = true, indexerBody = INDEXER_ANSWER, viewport = { width: 1280, height: 900 }, cage = null, path = '/wallet', player = true } = {}) {
+async function open(script, { indexerOk = true, indexerBody = INDEXER_ANSWER, viewport = { width: 1280, height: 900 }, cage = null, path = '/wallet', player = true, terms = true } = {}) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+  // The notice before a first deposit (terms-notice.js) is agreed already, unless a test is about that notice.
+  if (terms) await context.addInitScript(() => { try { localStorage.setItem('hall.terms.v1', 'test'); } catch { /* none */ } });
   if (player) await savePlayer(context); // a seat is never asked for without a valid avatar
   const page = await context.newPage();
   const errors = [];
@@ -141,7 +149,7 @@ async function open(script, { indexerOk = true, indexerBody = INDEXER_ANSWER, vi
       ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: indexerBody })
       : r.fulfill({ status: 410, headers: { 'access-control-allow-origin': '*' }, body: '{"error":"Gone"}' });
   });
-  await page.route('http://localhost:6300/**', (r) => r.fulfill({ status: 200, body: '{"status":"ok"}' }));
+  await page.route('http://localhost:6300/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: r.request().url().endsWith('/version') ? '9.0.1' : '{"status":"ok"}' }));
   await page.route('**/cage-config.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: cage ? 'cage #3' : 'cage #2', writable: !!cage, network: 'preprod', address: 'b38a'.repeat(16), escapeSecs: 900, clockSlack: 300, seats: 6 }) }));
   if (cage) await page.route('**/wallet-app/cage.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: cage }));
   await page.route('https://fonts.**', (r) => r.abort());
@@ -236,7 +244,7 @@ test('every wallet shows with its name and icon, and 1AM leads as the tested, re
   const { page, errors, context } = await open(installed(oneAm(), {}, { name: 'Odd', rdns: 'xyz.odd', icon: 'javascript:alert(1)' }, { name: 'Old', rdns: 'xyz.old', apiVersion: '3.0.0' }));
   await page.waitForSelector(LACE);
   assert.deepEqual(await page.$$eval('.wallet-choice', (b) => b.map((x) => x.dataset.wallet)), ['com.midnight.1am', 'io.lace.wallet', 'xyz.odd', 'xyz.old']);
-  assert.match(await page.textContent(LACE), /Lace.*Works, but can be fussy.*connector 4\.0\.1/s);
+  assert.match(await page.textContent(LACE), /Lace.*Lace 2\.5\.1 can’t register tDUST on Preprod since the ledger 9 upgrade \(a Lace bug\)\. Use 1AM for now.*connector 4\.0\.1/s);
   assert.match(await page.textContent(ONE_AM), /1AM.*Tested · recommended · fastest/s);
   assert.match(await page.getAttribute(`${LACE} img`, 'src'), /^data:image\/gif/);
   await page.waitForFunction(() => { const i = document.querySelector('[data-wallet="com.midnight.1am"] img'); return i?.complete && i.naturalWidth > 0; });
@@ -330,14 +338,18 @@ test('a wallet that no longer approves: the picker stays, and the next load does
   await context.close();
 });
 
-test('a wallet that never answers falls back to the button, and a click still works', async () => {
+test('a wallet that never answers on load: the button works, the page says where to look, and a refresh asks afresh', async () => {
   const { page, context } = await open(lace());
   await connectOnce(page);
-  await page.addInitScript(`window.__hang = true; for (const w of Object.values(window.midnight)) { const real = w.connect; Object.defineProperty(w, 'connect', { value: (n) => window.__hang ? (window.__hang = false, new Promise(() => {})) : real(n) }); }`);
+  await page.addInitScript(`if (!sessionStorage.getItem('hung')) { sessionStorage.setItem('hung', '1'); for (const w of Object.values(window.midnight)) Object.defineProperty(w, 'connect', { value: () => new Promise(() => {}) }); }`);
   await page.reload();
   await page.waitForFunction(() => /Reconnecting to Lace/.test(document.getElementById('connect-status').textContent));
   assert.equal(await page.isDisabled(LACE), false, 'the button works while it waits');
-  await page.waitForFunction(() => /didn’t answer/.test(document.getElementById('connect-status').textContent), null, { timeout: 14000 });
+  // Lace (11-12): its window may be up (locked: the password), so no "didn't answer"; a click waits on the same request, and a refresh asks afresh.
+  await page.waitForFunction(() => /If Lace opened a window/.test(document.getElementById('connect-status').textContent), null, { timeout: 14000 });
+  assert.doesNotMatch(await page.textContent('#connect-status'), /didn’t answer/);
+  assert.match(await page.textContent('#connect-status'), /Nothing open in Lace\? Refresh this page, then click Lace/);
+  await page.reload(); // the wait turned the reconnect on load off, so the page doesn't keep asking: the person clicks
   await page.click(LACE);
   await page.waitForSelector('#wallet:not([hidden])');
   await context.close();
@@ -348,7 +360,7 @@ test('an approval that comes after the wait still connects', async () => {
   await connectOnce(page);
   await page.addInitScript(`for (const w of Object.values(window.midnight)) { const real = w.connect; Object.defineProperty(w, 'connect', { value: (n) => new Promise((ok) => setTimeout(ok, 11500)).then(() => real(n)) }); }`);
   await page.reload();
-  await page.waitForFunction(() => /didn’t answer/.test(document.getElementById('connect-status').textContent), null, { timeout: 14000 });
+  await page.waitForFunction(() => /If Lace opened a window/.test(document.getElementById('connect-status').textContent), null, { timeout: 14000 });
   await page.waitForSelector('#wallet:not([hidden])', { timeout: 5000 });
   assert.equal(await page.evaluate(() => localStorage.getItem('cage.wallet.auto')), '1');
   await context.close();
@@ -399,22 +411,22 @@ const HANG_FIRST = `
   }
 `;
 const status = (page) => page.textContent('#connect-status');
-const noAnswer = (page) => page.waitForFunction(() => /didn’t answer — open Lace, unlock it, and try again/.test(document.getElementById('connect-status').textContent), null, { timeout: 25000 });
+const noAnswer = (page, name = '1AM') => page.waitForFunction((n) => new RegExp(`didn’t answer — open ${n}, unlock it, and try again`).test(document.getElementById('connect-status').textContent), name, { timeout: 25000 });
 
-test('a click that gets no answer says what to do after 20 seconds, and Try again works', async () => {
-  const { page, errors, context } = await open(`${lace()}${HANG_FIRST}`);
-  await page.waitForSelector(LACE);
+test('1AM: a click that gets no answer says what to do after 20 seconds, and Try again works', async () => {
+  const { page, errors, context } = await open(`${installed(oneAm())}${HANG_FIRST}`);
+  await page.waitForSelector(ONE_AM);
   const started = Date.now();
-  await page.click(LACE);
-  assert.match(await status(page), /Approve in Lace/);
-  assert.equal(await page.isDisabled(LACE), true);
+  await page.click(ONE_AM);
+  assert.match(await status(page), /Approve in 1AM/);
+  assert.equal(await page.isDisabled(ONE_AM), true);
   assert.equal(await page.isVisible('#retry-connect'), false);
   await noAnswer(page);
   const waited = Date.now() - started;
   assert.ok(waited > 18000 && waited < 23000, `${waited} ms`);
   assert.match(await status(page), /refresh this page/);
   assert.equal(await page.isVisible('#retry-connect'), true);
-  assert.equal(await page.isDisabled(LACE), false, 'no stuck button');
+  assert.equal(await page.isDisabled(ONE_AM), false, 'no stuck button');
   await page.click('#retry-connect');
   await page.waitForSelector('#wallet:not([hidden])');
   assert.equal(await page.isVisible('#retry-connect'), false);
@@ -424,9 +436,9 @@ test('a click that gets no answer says what to do after 20 seconds, and Try agai
   await context.close();
 });
 
-test('an approval that comes after the 20 seconds still connects', async () => {
-  const { page, context } = await open(`${lace()}${HANG_FIRST}`);
-  await page.click(LACE);
+test('1AM: an approval that comes after the 20 seconds still connects', async () => {
+  const { page, context } = await open(`${installed(oneAm())}${HANG_FIRST}`);
+  await page.click(ONE_AM);
   await noAnswer(page);
   await page.evaluate(() => window.__release());
   await page.waitForSelector('#wallet:not([hidden])');
@@ -435,9 +447,9 @@ test('an approval that comes after the 20 seconds still connects', async () => {
   await context.close();
 });
 
-test('after Try again, both answers arriving connect only once', async () => {
-  const { page, context } = await open(`${lace()}${HANG_FIRST}`);
-  await page.click(LACE);
+test('1AM: after Try again, both answers arriving connect only once', async () => {
+  const { page, context } = await open(`${installed(oneAm())}${HANG_FIRST}`);
+  await page.click(ONE_AM);
   await noAnswer(page);
   await page.click('#retry-connect');
   await page.waitForSelector('#wallet:not([hidden])');
@@ -448,8 +460,8 @@ test('after Try again, both answers arriving connect only once', async () => {
   await context.close();
 });
 
-test('an old answer that turns out broken leaves the page able to take the next one', async () => {
-  const { page, context } = await open(`${lace()}
+test('1AM: an old answer that turns out broken leaves the page able to take the next one', async () => {
+  const { page, context } = await open(`${installed(oneAm())}
     window.__answers = [];
     for (const w of Object.values(window.midnight)) {
       const real = w.connect;
@@ -458,12 +470,12 @@ test('an old answer that turns out broken leaves the page able to take the next 
         ok(broken ? { ...api, getUnshieldedAddress: async () => { throw new Error('account gone'); } } : api);
       }); }) });
     }`);
-  await page.click(LACE);
+  await page.click(ONE_AM);
   await noAnswer(page);
   await page.click('#retry-connect');
   await page.evaluate(() => window.__answers[0](true));
   await page.waitForFunction(() => /account gone/.test(document.getElementById('connect-status').textContent));
-  assert.equal(await page.isDisabled(LACE), false);
+  assert.equal(await page.isDisabled(ONE_AM), false);
   await page.evaluate(() => window.__answers[1](false));
   await page.waitForSelector('#wallet:not([hidden])');
   await context.close();
@@ -472,7 +484,7 @@ test('an old answer that turns out broken leaves the page able to take the next 
 test('choosing another wallet ends the wait for the first', async () => {
   const { page, context } = await open(`${installed({}, oneAm())}${HANG_FIRST}`);
   await page.click(LACE);
-  await noAnswer(page);
+  await page.waitForFunction(() => !document.querySelector('[data-wallet="com.midnight.1am"]').disabled, null, { timeout: 8000 }); // the other wallet is free after 5 s
   await page.click(ONE_AM);
   await page.waitForSelector('#wallet:not([hidden])');
   await page.evaluate(() => window.__release());
@@ -493,7 +505,7 @@ test('a wallet that connects and then stops answering is treated the same', asyn
       } });
     }`);
   await page.click(LACE);
-  await noAnswer(page);
+  await noAnswer(page, 'Lace');
   assert.equal(await page.isVisible('#wallet'), false);
   assert.equal(await page.isVisible('#retry-connect'), true);
   await page.click('#retry-connect');
@@ -514,23 +526,192 @@ test('a balance that never answers says so, and the rest of the page carries on'
   await context.close();
 });
 
-test('reconnecting on load that gets no answer offers Try again too', async () => {
-  const { page, context } = await open(lace());
-  await connectOnce(page);
+test('1AM: reconnecting on load that gets no answer offers Try again too', async () => {
+  const { page, context } = await open(installed(oneAm()));
+  await connectOnce(page, ONE_AM);
   await page.addInitScript(HANG_FIRST);
   await page.reload();
   await noAnswer(page);
   assert.equal(await page.isVisible('#retry-connect'), true);
+  await page.waitForTimeout(10500); // 1AM shares a connect under 20 s old (pass #24); past that, Try again asks afresh
   await page.click('#retry-connect');
   await page.waitForSelector('#wallet:not([hidden])');
   await context.close();
 });
 
+// ---------- Lace waits on its own window (11-12, Beo's "Lace Test" profile) ----------
+// Lace re-requests access on every connect(), each in its own window, and asks for its password when locked. So the page keeps one request,
+// never says "didn't answer" while that window may be up, and a second click or Try again waits on the same request.
+
+const waitingWindow = (page) => page.evaluate(() => { const w = document.getElementById('waiting'); return !!w && !w.hidden; });
+
+test('Lace: a click with its window open waits without failing; more clicks and Try again reuse the one request; approving connects', async () => {
+  const { page, errors, context } = await open(`${lace()}${HANG_FIRST}`);
+  await page.waitForSelector(LACE);
+  await page.click(LACE);
+  assert.match(await status(page), /Approve in Lace/);
+  await page.waitForFunction(() => /Lace is asking you to approve\. Check its window/.test(document.getElementById('connect-status').textContent), null, { timeout: 25000 });
+  assert.equal(await waitingWindow(page), false, 'no trouble window while Lace waits on the person');
+  assert.doesNotMatch(await status(page), /didn’t answer/);
+  assert.equal(await page.isDisabled(LACE), false, 'the picker works again after 5 s');
+  await page.click(LACE); // a second click: the same request, no second window
+  assert.equal(await page.evaluate(() => window.__hangs), 1);
+  assert.match(await status(page), /Lace is asking you to approve/);
+  await page.waitForSelector('#retry-connect:not([hidden])', { timeout: 65000 }); // a minute in: what to do if the window has gone
+  assert.match(await status(page), /Still waiting on Lace\. If Lace shows nothing to approve, it dropped the request: refresh this page/);
+  await page.click('#retry-connect');
+  assert.equal(await page.evaluate(() => window.__hangs), 1, 'Try again never opens a second window');
+  assert.equal(await page.evaluate(() => window.__connects), 0, 'nothing has answered yet');
+  await page.evaluate(() => window.__release()); // the person approves in Lace
+  await page.waitForSelector('#wallet:not([hidden])');
+  assert.equal(await page.locator('[data-check="Wallet"]').count(), 1);
+  assert.equal(await page.evaluate(() => window.__connects), 1);
+  assert.equal(await page.isVisible('#retry-connect'), false);
+  const trace = await page.evaluate(() => window.hallWalletTrace.join('\n'));
+  assert.match(trace, /click: connect Lace/);
+  assert.match(trace, /still open; waiting on it, not asking again/);
+  assert.match(trace, /connect: Lace answered \(authorized\)/);
+  assert.match(trace, /network preprod/);
+  assert.doesNotMatch(trace, /mn_addr_preprod1qqqq/, 'no address in the trace');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Lace without getProvingProvider: it connects, and the page says it proves on the proof server on this computer', async () => {
+  const { page, errors, context } = await open(lace({ noProvingProvider: true }));
+  await page.click(LACE);
+  await page.waitForSelector('[data-check="Proof server"]');
+  await page.waitForFunction(() => /version 9\.0\.1/.test(document.querySelector('[data-check="Proof server"]')?.textContent ?? ''));
+  assert.match(await checkRow(page, 'Proving'), /Lace doesn’t prove for pages, so this page proves on the proof server on this computer \(localhost:6300, named by Lace\)/);
+  assert.match(await checkRow(page, 'Proof server'), /Running on this computer \(localhost:6300, version 9\.0\.1\)/);
+  assert.match(await page.evaluate(() => window.hallWalletTrace.join('\n')), /prover path: http \(localhost:6300\)/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Lace without getProvingProvider and no proof server running: it says so before any deposit', async () => {
+  const { page, context } = await open(lace({ noProvingProvider: true }));
+  await page.unroute('http://localhost:6300/**');
+  await page.route('http://localhost:6300/**', (r) => r.abort('connectionrefused'));
+  await page.click(LACE);
+  await page.waitForFunction(() => /Nothing answered on localhost:6300/.test(document.querySelector('[data-check="Proof server"]')?.textContent ?? ''));
+  assert.match(await checkRow(page, 'Proof server'), /start it \(Docker, Midnight proof server 9\).*local network, allow it/);
+  await context.close();
+});
+
+test('Lace without getProvingProvider naming a prover off this computer: reads work, sending is refused in plain words', async () => {
+  const { page, context } = await open(`${lace({ noProvingProvider: true, noProver: true })}
+    for (const w of Object.values(window.midnight)) {
+      const real = w.connect;
+      Object.defineProperty(w, 'connect', { value: async (n) => { const api = await real(n); const c = api.getConfiguration; return { ...api, getConfiguration: async () => ({ ...(await c()), proverServerUri: 'https://prover.example.com' }) }; } });
+    }`);
+  await page.click(LACE);
+  await page.waitForFunction(() => /isn’t the proof server on this computer/.test(document.querySelector('[data-check="Proving"]')?.textContent ?? ''));
+  assert.match(await checkRow(page, 'Proving'), /prover\.example\.com.*player key.*use 1AM.*You can read the cage, but not send/);
+  await context.close();
+});
+
+test('Lace’s own refusal codes, in plain words, with no "didn’t answer"', async () => {
+  for (const [code, reason, words, retry] of [
+    ['PermissionRejected', 'The dapp is blocked', /Lace has a setting that blocks this site.*Authorized DApps/, false],
+    ['Rejected', 'Access to wallet api denied', /declined, or its window was closed/, true],
+    ['InternalError', 'No Midnight wallet available. Please create or restore a wallet first.', /Lace has no Midnight account to connect.*Create or restore/, true],
+  ]) {
+    const { page, context } = await open(lace({ refuseCode: code, refuseReason: reason }));
+    await page.click(LACE);
+    await page.waitForFunction((re) => new RegExp(re).test(document.getElementById('connect-status').textContent), words.source);
+    assert.doesNotMatch(await status(page), /didn’t answer/, code);
+    assert.equal(await page.isVisible('#retry-connect'), retry, `${code}: Try again ${retry ? 'offered' : 'not offered'}`);
+    await context.close();
+  }
+});
+
+// ---------- Lace says "locked" right after authorizing (11-12, Beo's Lace run on staging bf59a5e5) ----------
+// Lace 2.5.1 grants connect() to an authorized site at once, then refuses every call with Rejected "Wallet is locked…" while its background
+// counts itself locked, even with its side panel unlocked. The page waits and carries on by itself; the code decides the headline.
+
+test('Lace locked for a moment right after authorizing: one quiet retry, then it connects, with no message', async () => {
+  const { page, errors, context } = await open(`${lace()} window.__locked = 1;`);
+  await page.click(LACE);
+  await page.waitForFunction(() => (window.hallWalletTrace ?? []).some((l) => /ready: cage/.test(l)), null, { timeout: 15000 });
+  assert.doesNotMatch(await status(page), /locked/i);
+  const trace = await page.evaluate(() => window.hallWalletTrace.join('\n'));
+  assert.match(trace, /Lace\.getConnectionStatus: asked \(#\d+\)/);
+  assert.match(trace, /Lace\.getConnectionStatus: failed after \d+ ms \(#\d+; Rejected: Wallet is locked\. Please unlock the wallet first\./);
+  assert.match(trace, /unlock wait: Lace answered Rejected "locked" right after authorizing/);
+  assert.match(trace, /unlock wait: Lace answers again after/);
+  assert.match(trace, /Lace\.getUnshieldedAddress: answered in \d+ ms/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('Lace stays locked after authorizing: the page says Lace refused (the code), what to do, keeps asking, and carries on when Lace unlocks', async () => {
+  const { page, errors, context } = await open(`${lace()} window.__locked = 1e9;`);
+  await page.click(LACE);
+  await page.waitForFunction(() => /Lace refused the request: it says it is locked\. Open Lace from the toolbar and unlock it\./.test(document.getElementById('connect-status').textContent), null, { timeout: 10000 });
+  assert.match(await status(page), /This page asks Lace again every few seconds and carries on by itself/);
+  assert.doesNotMatch(await status(page), /Lace is locked, or on another account/, 'the headline is the code’s, not a guess from the words');
+  assert.equal(await page.evaluate(() => { const w = document.getElementById('waiting'); return !!w && !w.hidden; }), false, 'no trouble window while it waits');
+  assert.equal(await page.isDisabled(LACE), false);
+  await page.click(LACE); // asks again now, with no second connect
+  assert.equal(await page.evaluate(() => window.__connected.length), 1);
+  await page.evaluate(() => { window.__locked = 0; }); // the person unlocks Lace
+  await page.waitForFunction(() => (window.hallWalletTrace ?? []).some((l) => /ready: cage/.test(l)), null, { timeout: 15000 });
+  assert.equal(await status(page), '');
+  assert.match(await page.evaluate(() => window.hallWalletTrace.join('\n')), /click: Lace again during the unlock wait; asking it now/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('choosing 1AM while Lace waits to unlock ends that wait, and 1AM connects', async () => {
+  const { page, context } = await open(`${installed({}, oneAm())} window.__locked = 1e9;`);
+  await page.click(LACE);
+  await page.waitForFunction(() => /it says it is locked/.test(document.getElementById('connect-status').textContent), null, { timeout: 10000 });
+  await page.evaluate(() => { window.__locked = 0; });
+  await page.click(ONE_AM);
+  await page.waitForFunction(() => (window.hallWalletTrace ?? []).some((l) => /ready: cage/.test(l)), null, { timeout: 15000 });
+  assert.match(await page.textContent('[data-check="Wallet"]'), /1AM/);
+  await page.waitForFunction(() => window.hallWalletTrace.some((l) => /unlock wait: ended/.test(l)), null, { timeout: 5000 });
+  await context.close();
+});
+
+test('a deposit Lace refuses as locked: the headline is the code (refused), Lace’s words stay in the detail line', async () => {
+  const { page, context } = await open(installed({}), { cage: STUB_CAGE });
+  await page.click(LACE);
+  await tilesUp(page);
+  await page.fill('#bring-name', 'Beo');
+  await page.evaluate(() => { window.__script = ['rejected-locked']; });
+  await page.click('#buy-go');
+  await page.waitForSelector('#trouble:not([hidden])', { timeout: 15000 });
+  assert.equal(await text(page, '#waiting-title'), 'Lace refused the request');
+  assert.match(await text(page, '#trouble-what'), /answered Rejected .* saying it is locked\. Nothing was sent\./);
+  assert.match(await text(page, '#trouble-raw'), /Wallet is locked\. Please unlock the wallet first\.: code Rejected/);
+  assert.match(await text(page, '#trouble-do'), /lock it and unlock it again\. Then Try again\./);
+  await context.close();
+});
+
+test('Lace on load: with its window up (locked, it asks for the password) the page says so, and a click waits on the same request', async () => {
+  const { page, errors, context } = await open(lace());
+  await connectOnce(page, LACE);
+  await page.addInitScript(HANG_FIRST);
+  await page.reload();
+  await page.waitForFunction(() => /If Lace opened a window \(it asks for your password when it’s locked\), approve it there/.test(document.getElementById('connect-status').textContent), null, { timeout: 15000 });
+  assert.equal(await waitingWindow(page), false, 'no "didn’t answer" window over Lace’s own');
+  await page.click(LACE);
+  assert.equal(await page.evaluate(() => window.__hangs), 1, 'the click waits on the request already open');
+  await page.evaluate(() => window.__release());
+  await page.waitForSelector('#wallet:not([hidden])');
+  assert.equal(await page.locator('[data-check="Wallet"]').count(), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+
 test('Reconnect mid-call that gets no answer can be clicked again, and runs the call once', async () => {
   const { page, context } = await open(installed(oneAm()), { cage: STUB_CAGE });
   await page.click(ONE_AM);
   await tilesUp(page);
-  await page.fill('#bring-name', 'The owner');
+  await page.fill('#bring-name', 'Beo');
   await page.evaluate(() => {
     window.__script = ['lost'];
     const w = Object.values(window.midnight)[0];
@@ -561,7 +742,7 @@ async function atCage(script, steps) {
   const opened = await open(script, { cage: STUB_CAGE });
   await opened.page.click(ONE_AM);
   await tilesUp(opened.page);
-  await opened.page.fill('#bring-name', 'The owner');
+  await opened.page.fill('#bring-name', 'Beo');
   await opened.page.evaluate((s) => { window.__script = s; }, steps);
   return opened;
 }
@@ -592,7 +773,7 @@ async function atCageLace(steps) {
   const opened = await open(lace(), { cage: STUB_CAGE });
   await opened.page.click(LACE);
   await tilesUp(opened.page);
-  await opened.page.fill('#bring-name', 'The owner');
+  await opened.page.fill('#bring-name', 'Beo');
   await opened.page.evaluate((s) => { window.__script = s; }, steps);
   return opened;
 }
@@ -764,7 +945,7 @@ async function answerDoor(ok = true, reason) {
   return waiting.at(-1);
 }
 /** A session already signed and verified at the door, as a line for the page's start. */
-async function signedIn(cageId = CAGE_ID, name = 'The owner') {
+async function signedIn(cageId = CAGE_ID, name = 'Beo') {
   const expires = Math.floor(Date.now() / 1000) + 3600;
   const { token } = await (await fetch(`${BASE}/door`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cageId, payout: '0'.repeat(64), expires, verifyingKey: 'vk', signature: 'sig', name, kind: 'human' }) })).json();
   await answerDoor();
@@ -806,7 +987,7 @@ test('Bring tNIGHT: one tile, one button: the deposit, the door’s signature an
   assert.equal(await text(page, '#buy-go-why'), 'Type the name you’ll go by at the tables.');
   await page.click(tile(25));
   assert.equal(await text(page, '#buy-go'), 'Sit with 25 tNIGHT');
-  await page.fill('#bring-name', 'The owner');
+  await page.fill('#bring-name', 'Beo');
   assert.equal(await page.isDisabled('#buy-go'), false);
   assert.equal(await text(page, '#buy-go-why'), '');
 
@@ -858,7 +1039,7 @@ test('Bring tNIGHT: one tile, one button: the deposit, the door’s signature an
   assert.deepEqual(row.claims[0].ask, { atRiskStar: '25000000' });
   await judge(id, 'verified', { cageId: CAGE_ID, ok: true, atRiskStar: '25000000', balanceStar: '25000000', epoch: 1 });
 
-  await page.waitForURL(`${BASE}/table?id=${id}`, { timeout: 15000 });
+  await page.waitForURL(`${BASE}/hall/table?id=${id}`, { timeout: 15000 });
   assert.ok(!page.url().includes('token'));
   await page.waitForFunction(() => /Your stack 25/.test(document.getElementById('purse-bar')?.textContent ?? ''));
   assert.match(await page.textContent('#purse-bar'), /In the cage 25 tNIGHT/);
@@ -867,6 +1048,50 @@ test('Bring tNIGHT: one tile, one button: the deposit, the door’s signature an
   const view = await (await fetch(`${BASE}/tables/${id}`)).json();
   assert.ok(view.cage.timings.seatedAt > 0, 'how long it took is kept');
   assert.ok(view.cage.timings.approvedAt > 0, 'from the moment the wallet said yes');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the terms: /terms says it plainly, every footer links it, and the notice shows once before a first deposit', { timeout: 90000 }, async () => {
+  const terms = await fetch(`${BASE}/terms`);
+  assert.equal(terms.status, 200);
+  const words = await terms.text();
+  for (const said of ['You must be 18 or older', 'Midnight Preprod, a test network', 'It has no value', 'Never send real NIGHT', 'Play at your own risk']) assert.ok(words.includes(said), said);
+  for (const path of ['/hall', '/hall/start', '/wallet', '/hall/records', '/hall/leaderboard', '/hall/agents', '/hall/lobby']) {
+    assert.match(await (await fetch(`${BASE}${path}`, { headers: { accept: 'text/html' } })).text(), /<p class="footer-terms">18\+ only · A test network, no real money · <a href="\/hall\/terms">Terms<\/a><\/p>/, `${path} footer`);
+  }
+
+  const { page, errors, context } = await open(lace(), { cage: BRING_CAGE, path: '/wallet?door=1', terms: false });
+  await page.waitForFunction(() => document.getElementById('bring-title').textContent === 'Bring tNIGHT to the Hall');
+  await page.click(LACE);
+  await stepIs(page, 'buy');
+  await tilesUp(page);
+  await page.click('.tile[data-amount="other"]');
+  await page.fill('#buy-custom', '20');
+  await page.fill('#bring-name', 'Beo');
+  await page.click('#buy-go');
+  await page.waitForSelector('#terms-notice[open]');
+  assert.equal(await text(page, '#terms-notice-title'), 'Before your first tNIGHT');
+  assert.match(await text(page, '#terms-notice'), /18 or older/);
+  assert.match(await text(page, '#terms-notice'), /no value, and this is not real money/);
+  assert.match(await text(page, '#terms-notice'), /Play at your own risk/);
+  assert.equal(await page.getAttribute('#terms-notice a', 'href'), '/hall/terms');
+  await page.click('#terms-no');
+  await page.waitForSelector('#terms-notice', { state: 'detached' });
+  assert.deepEqual(await calls(page), [], 'Not now sends nothing');
+  assert.equal(await page.evaluate(() => localStorage.getItem('hall.terms.v1')), null);
+  await page.click('#buy-go');
+  await page.waitForSelector('#terms-notice[open]');
+  await page.click('#terms-ok');
+  await page.waitForSelector('#waiting:not([hidden])');
+  await signedAtTheDoor(page);
+  await stepIs(page, 'done');
+  assert.deepEqual((await calls(page)).map((c) => [c[0], c[2]]), [['deposit', '20000000']]);
+  assert.ok(await page.evaluate(() => localStorage.getItem('hall.terms.v1')), 'agreed once, remembered');
+  await page.click('#waiting-hide');
+  await page.click('#buy-go'); // another deposit in this browser: no notice
+  await page.waitForSelector('#waiting:not([hidden])');
+  assert.equal(await page.$('#terms-notice'), null, 'once only');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -885,7 +1110,7 @@ test('the Hall’s door: bring an amount and sign once, then back to the Hall, a
   await page.click('.tile[data-amount="other"]');
   await page.fill('#buy-custom', '20');
   assert.equal(await text(page, '#buy-go'), 'Bring 20 tNIGHT to the Hall');
-  await page.fill('#bring-name', 'The owner');
+  await page.fill('#bring-name', 'Beo');
   await page.click('#buy-go');
   await page.waitForSelector('#waiting:not([hidden])');
   assert.match(await text(page, '#waiting-intro'), /^1 transaction: 1 prompt in Lace, and one signature\./);
@@ -902,17 +1127,17 @@ test('the Hall’s door: bring an amount and sign once, then back to the Hall, a
   assert.deepEqual((await calls(page)).map((c) => [c[0], c[2]]), [['deposit', '20000000']]);
   const me = await page.evaluate(async () => (await fetch('/door/me', { headers: { authorization: `Bearer ${localStorage.getItem('cage.door')}` } })).json());
   assert.equal(me.status, 'verified');
-  assert.equal(me.name, 'The owner');
+  assert.equal(me.name, 'Beo');
   assert.match(await text(page, '.result-card[data-action="deposit"] .result-head'), /^Confirmed in /, 'the card stays, to be read');
   await page.click('#waiting-hide');
   assert.equal(await text(page, '#buy-go'), 'Add 50 tNIGHT to the cage', 'signed in: the tiles now only add');
   await page.click('#bring-to-hall');
-  await page.waitForURL(`${BASE}/`);
-  await page.waitForFunction(() => /the owner · tNIGHT: 5/.test(document.getElementById('who').textContent), null, { timeout: 15000 });
+  await page.waitForURL(`${BASE}/hall`);
+  await page.waitForFunction(() => /Beo · tNIGHT: 5/.test(document.getElementById('who').textContent), null, { timeout: 15000 });
   assert.match(await page.textContent('#who'), /tNIGHT: 5 in the cage · [\d,]+ in Lace$/, 'the cage, and the wallet as this page last read it');
   assert.doesNotMatch(await page.textContent('#who'), /Purse/, 'never the chip balance in tNIGHT mode');
   await page.waitForSelector('#menu [data-id="seat"]', { timeout: 10000 });
-  await page.waitForFunction(() => /^Welcome back, the owner\. The cage holds 5 tNIGHT for you\./.test(document.getElementById('line').textContent), null, { timeout: 10000 }); // the line types out
+  await page.waitForFunction(() => /^Welcome back, Beo\. The cage holds 5 tNIGHT for you\./.test(document.getElementById('line').textContent), null, { timeout: 10000 }); // the line types out
   assert.ok(await page.$('#menu [data-id="mode-chips"]'), 'chips are offered as the other way, never taken by default');
 
   const session = await page.evaluate(() => localStorage.getItem('cage.door'));
@@ -946,7 +1171,7 @@ test('the Hall’s door: bring an amount and sign once, then back to the Hall, a
     assert.equal(await at.page.evaluate(() => window.__signed ?? null), null);
     assert.deepEqual((await calls(at.page)).map((c) => c[0]), []);
     await judge(table.id, 'verified', { cageId: CAGE_ID, ok: true, atRiskStar: '20000000', balanceStar: '20000000', epoch: 1 });
-    await at.page.waitForURL(`${BASE}/table?id=${table.id}`, { timeout: 15000 });
+    await at.page.waitForURL(`${BASE}/hall/table?id=${table.id}`, { timeout: 15000 });
     await at.context.close();
   }
 });
@@ -965,7 +1190,7 @@ test('the look picked in the Hall comes to the table through the door', { timeou
   await page.waitForFunction((key) => !!localStorage.getItem(key), `cage.claim.${id}`);
   assert.deepEqual((await calls(page)).map((c) => [c[0], c[2]]), [['deposit', '1000000']], 'the cage held enough: one tNIGHT, for the permit, and no sit');
   await judge(id, 'verified', { cageId: CAGE_ID, ok: true, atRiskStar: '7000000', balanceStar: '7000000', epoch: 1 });
-  await page.waitForURL(`${BASE}/table?id=${id}`, { timeout: 15000 });
+  await page.waitForURL(`${BASE}/hall/table?id=${id}`, { timeout: 15000 });
   const { seats } = await (await fetch(`${BASE}/tables/${id}`)).json();
   assert.equal(seats[0].avatar, 'rogue');
   assert.equal(seats[0].name, 'Hooded');
@@ -977,7 +1202,7 @@ test('a seat already held goes straight to the table; a seat on chain with nothi
   const claim = await (await fetch(`${BASE}/tables/${id}/cage-seat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Ann', cageId: CAGE_ID, verifyingKey: 'vk', signature: 'sig' }) })).json();
   await judge(id, 'verified', { cageId: CAGE_ID, ok: true, atRiskStar: '4000000', balanceStar: '4000000', epoch: 1 });
   const back = await open(`${lace()}; localStorage.setItem('hall.seat.${id}', '${claim.token}');`, { cage: BRING_CAGE, path: `/wallet?table=${id}` });
-  await back.page.waitForURL(`${BASE}/table?id=${id}`, { timeout: 15000 });
+  await back.page.waitForURL(`${BASE}/hall/table?id=${id}`, { timeout: 15000 });
   await back.context.close();
 
   const { id: id2, state: s2 } = await tnightTable();
@@ -989,7 +1214,7 @@ test('a seat already held goes straight to the table; a seat on chain with nothi
   assert.equal(await page.evaluate(() => window.__calledArgs ?? null), null, 'nothing more on chain');
   assert.equal(await page.evaluate(() => window.__signed ?? null), null);
   await judge(id2, 'verified', { cageId: CAGE_ID, ok: true, atRiskStar: '7000000', balanceStar: '7000000', epoch: 1 });
-  await page.waitForURL(`${BASE}/table?id=${id2}`, { timeout: 15000 });
+  await page.waitForURL(`${BASE}/hall/table?id=${id2}`, { timeout: 15000 });
   await context.close();
   void state;
 });
@@ -1002,7 +1227,7 @@ test('a session for another player key, or one the door refused, asks for the si
   await tilesUp(page);
   await page.waitForFunction(() => !document.getElementById('name-label').hidden, null, { timeout: 5000 }).catch(() => {});
   assert.ok(await page.isVisible('#name-label'), `that session is someone else’s key: a signature is asked for. Summary: ${await page.textContent('#seat-summary')} · why: ${await page.textContent('#buy-go-why')} · door: ${await page.evaluate(async () => (await fetch('/door/me', { headers: { authorization: `Bearer ${localStorage.getItem('cage.door')}` } })).text())}`);
-  await page.fill('#bring-name', 'The owner');
+  await page.fill('#bring-name', 'Beo');
   await page.click('#buy-go');
   await signedAtTheDoor(page, false, 'That key is not the payout address of this cage id.');
   await page.waitForFunction(() => /door refused this session: That key/.test(document.getElementById('trouble-what').textContent), null, { timeout: 15000 });
@@ -1164,11 +1389,11 @@ test('the Hall: a tNIGHT table shows Play for tNIGHT, leading to the table page;
   await savePlayer(context);
   const page = await context.newPage();
   await page.route('https://fonts.**', (r) => r.abort());
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/hall`);
   const row = `#in-play .row[data-table="${id}"]`;
   await page.waitForSelector(row, { state: 'attached', timeout: 15000 });
   assert.equal((await page.textContent(`${row} [data-bring]`)).trim(), 'Play for tNIGHT');
-  assert.equal(await page.getAttribute(`${row} [data-bring]`, 'href'), `/table?id=${id}`);
+  assert.equal(await page.getAttribute(`${row} [data-bring]`, 'href'), `/hall/table?id=${id}`);
   assert.match(await page.textContent(row), /tNIGHT/);
   const playRow = `#in-play .row[data-table="${plain.id}"]`;
   assert.equal(await page.$(`${playRow} [data-bring]`) === null, true);
@@ -1195,7 +1420,7 @@ test('the Hall: a tNIGHT table shows Play for tNIGHT, leading to the table page;
   const watcher = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const tablePage = await watcher.newPage();
   await tablePage.route('https://fonts.**', (r) => r.abort());
-  await tablePage.goto(`${BASE}/table?id=${id}`);
+  await tablePage.goto(`${BASE}/hall/table?id=${id}`);
   await tablePage.waitForSelector('#cage-join', { state: 'attached', timeout: 15000 });
   assert.match(await tablePage.textContent('#join-title'), /Sit at this table/);
   assert.equal(await tablePage.$('#join-note a'), null, 'no link to the cage page');
@@ -1320,7 +1545,7 @@ test('Round result at a tNIGHT table: settling, then settled on chain with a lin
   const page = await context.newPage();
   await page.addInitScript(({ k, t: token }) => localStorage.setItem(k, token), { k: `hall.seat.${id}`, t: ann.token });
   await page.route('https://fonts.**', (r) => r.abort());
-  await page.goto(`${BASE}/table?id=${id}`);
+  await page.goto(`${BASE}/hall/table?id=${id}`);
   const me = (token) => fetch(`${BASE}/tables/${id}/me`, { headers: { authorization: `Bearer ${token}` } }).then((r) => r.json());
   for (let window = 0; window < 2; window += 1) for (const s of [ann, bob]) await post('act', s.token, { action: 'pass', card: (await me(s.token)).hand[0] });
   const state = await (await fetch(`${BASE}/tables/${id}`)).json();
@@ -1421,18 +1646,18 @@ test('the wallet says no: the window turns into the trouble window, with what br
   await context.close();
 });
 
-test('a wallet that never answers the connect: the trouble window says what to do, and Try again is the same click', { timeout: 60000 }, async () => {
-  const { page, context } = await open(`${lace()}${HANG_FIRST}`);
-  await page.waitForSelector(LACE);
-  await page.click(LACE);
-  assert.match(await text(page, `${LACE} .wallet-note`), /^Waiting for Lace/);
-  assert.match(await status(page), /^Waiting for Lace… Approve in Lace if it asks\./);
+test('1AM: a wallet that never answers the connect: the trouble window says what to do, and Try again is the same click', { timeout: 60000 }, async () => {
+  const { page, context } = await open(`${installed(oneAm())}${HANG_FIRST}`);
+  await page.waitForSelector(ONE_AM);
+  await page.click(ONE_AM);
+  assert.match(await text(page, `${ONE_AM} .wallet-note`), /^Waiting for 1AM/);
+  assert.match(await status(page), /^Waiting for 1AM… Approve in 1AM if it asks\./);
   await noAnswer(page);
   await page.waitForSelector('#trouble:not([hidden])');
-  assert.equal(await text(page, '#waiting-title'), 'Lace didn’t answer');
-  assert.match(await text(page, '#trouble-what'), /asked Lace to connect and heard nothing for 20 seconds/);
+  assert.equal(await text(page, '#waiting-title'), '1AM didn’t answer');
+  assert.match(await text(page, '#trouble-what'), /asked 1AM to connect and heard nothing for 20 seconds/);
   assert.match(await text(page, '#trouble-cause'), /locked, or its background has stopped \(Lace 2\.5\.0 does this\)/);
-  assert.match(await text(page, '#trouble-steps'), /Open Lace from your browser’s toolbar\..*Unlock it/);
+  assert.match(await text(page, '#trouble-steps'), /Open 1AM from your browser’s toolbar\..*Unlock it/);
   await page.click('#trouble-retry');
   await page.waitForSelector('#wallet:not([hidden])');
   assert.ok(!(await page.isVisible('#waiting')));
@@ -1469,7 +1694,7 @@ test('the dice sign: Open a tNIGHT table when none is open, and an open sign see
   await savePlayer(context);
   const page = await context.newPage();
   await page.route('https://fonts.**', (r) => r.abort());
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/hall`);
   await page.waitForSelector('#menu [data-id="mode-tnight"]');
   await page.click('[data-game="cup-and-claim"]');
   await page.waitForSelector('#menu [data-id="open"]');
@@ -1499,7 +1724,7 @@ test('the dice sign: Open a tNIGHT table when none is open, and an open sign see
 /** A player seated on chain and at the table, with the browser holding the seat token and the wallet remembered. */
 async function seatedAtTable(opts = {}) {
   const { id, state } = await tnightTable({ stakes: { ante: 1 }, ...opts });
-  const claim = await (await fetch(`${BASE}/tables/${id}/cage-seat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'The owner', cageId: CAGE_ID, verifyingKey: 'vk', signature: 'sig' }) })).json();
+  const claim = await (await fetch(`${BASE}/tables/${id}/cage-seat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Beo', cageId: CAGE_ID, verifyingKey: 'vk', signature: 'sig' }) })).json();
   await judge(id, 'verified', { cageId: CAGE_ID, ok: true, atRiskStar: '7000000', balanceStar: '7000000', epoch: 1 });
   const onChain = `window.__cage = { balance: 7000000n, seat: { table: ${state.cage.table}n, epoch: 1n, atRisk: 7000000n, standing: false }, table: { epoch: 1n, seated: 1n, heartbeat: BigInt(Math.floor(Date.now() / 1000)) } };`;
   return { id, state, token: claim.token, onChain };
@@ -1509,7 +1734,7 @@ test('one-tap cash out at the table: stands you up, waits for the judge, withdra
   const { id, token, onChain } = await seatedAtTable();
   // This browser brought 10 to the cage earlier: the window ends with what the session came to (11-09).
   const script = `${lace()}; ${await signedIn()} localStorage.setItem('hall.seat.${id}', ${JSON.stringify(token)}); localStorage.setItem('cage.wallet', 'io.lace.wallet'); localStorage.setItem('cage.wallet.auto', '1'); localStorage.setItem('cage.brought.${ADDRESS}', '10000000'); window.__askFirst = 1500; ${onChain}`;
-  const { page, errors, context } = await open(script, { cage: BRING_CAGE, path: `/table?id=${id}`, ...(SHOT_W ? { viewport: { width: 390, height: 844 } } : {}) });
+  const { page, errors, context } = await open(script, { cage: BRING_CAGE, path: `/hall/table?id=${id}`, ...(SHOT_W ? { viewport: { width: 390, height: 844 } } : {}) });
   await page.waitForSelector('#leave-cash #cash-out:not([disabled])', { timeout: 20000 }); // the remembered wallet reconnects with no click
   assert.equal(await text(page, '#leave-cash #cash-out'), 'Cash out 7 tNIGHT');
   assert.equal(await text(page, '#leave-cash #cash-note'), 'Cash out can only go back to your own wallet.');
@@ -1528,10 +1753,10 @@ test('one-tap cash out at the table: stands you up, waits for the judge, withdra
   await page.waitForFunction(() => /The judge frees your seat/.test(document.getElementById('stages').textContent), null, { timeout: 15000 });
   assert.match(await text(page, '#waiting-line'), /waiting for the judge to free the seat: 0:0\d so far/);
   assert.equal(await page.getAttribute('#leave-cash #cash-out', 'aria-busy'), 'true');
-  // Another page, mid cash-out (11-09: The owner pressed Menu): the Hall says it's going on, and where it finishes.
+  // Another page, mid cash-out (11-09: Beo pressed Menu): the Hall says it's going on, and where it finishes.
   const hall = await context.newPage();
   await hall.route('https://fonts.**', (r) => r.abort());
-  await hall.goto(`${BASE}/`);
+  await hall.goto(`${BASE}/hall`);
   await hall.waitForSelector('#inflight:not([hidden])', { timeout: 10000 });
   if (SHOT_W) await hall.setViewportSize({ width: 390, height: 844 });
   await shot(hall, 'banner-cashout-hall');
@@ -1583,7 +1808,7 @@ test('already seated here with a good session: the button says there is nothing 
   const onChain = `window.__cage = { balance: 52000000n, seat: { table: ${state.cage.table}n, epoch: 1n, atRisk: 50000000n, standing: false }, table: { epoch: 1n, seated: 1n, heartbeat: BigInt(Math.floor(Date.now() / 1000)) } };`;
   const auto = "localStorage.setItem('cage.wallet', 'io.lace.wallet'); localStorage.setItem('cage.wallet.auto', '1');";
   for (const [label, session, want] of [['signed in', await signedIn(), 'Sit with 50 tNIGHT · nothing to approve'], ['no session', '', 'Sign once and take my seat']]) {
-    const { page, context } = await open(`${lace()}; ${session} ${auto} ${onChain}`, { cage: BRING_CAGE, path: `/table?id=${id}`, ...(SHOT_W ? { viewport: { width: 390, height: 844 } } : {}) });
+    const { page, context } = await open(`${lace()}; ${session} ${auto} ${onChain}`, { cage: BRING_CAGE, path: `/hall/table?id=${id}`, ...(SHOT_W ? { viewport: { width: 390, height: 844 } } : {}) });
     await page.waitForFunction((w) => document.querySelector('#cage-join #buy-go')?.textContent === w, want, { timeout: 20000 }).catch(() => {});
     await page.$eval('#cage-join #buy-go', (b) => b.scrollIntoView({ block: 'center' })).catch(() => {});
     await shot(page, `seat-button-${label.replace(/ /g, '-')}`);
@@ -1596,11 +1821,11 @@ test('already seated here with a good session: the button says there is nothing 
 test('a move still going on another page shows as a banner on any page, and finishes there: the seat is theirs once the judge has moved it (11-09)', { timeout: 60000 }, async () => {
   const { id: from } = await tnightTable();
   const { id: to, state: toState } = await tnightTable();
-  const claim = await (await fetch(`${BASE}/tables/${to}/cage-seat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'The owner', cageId: CAGE_ID, verifyingKey: 'vk', signature: 'sig' }) })).json();
+  const claim = await (await fetch(`${BASE}/tables/${to}/cage-seat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Beo', cageId: CAGE_ID, verifyingKey: 'vk', signature: 'sig' }) })).json();
   const rec = { kind: 'move', to: { api: '/tables', page: '/table', name: 'Sealed Hand', tableId: to, table: toState.cage.table }, fromTableId: from, at: Date.now() };
   const script = `localStorage.setItem('hall.inflight', ${JSON.stringify(JSON.stringify(rec))}); localStorage.setItem('cage.claim.${to}', ${JSON.stringify(claim.token)}); localStorage.setItem('hall.seat.${from}', 'old-seat');`;
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-    const { page, errors, context } = await open(script, { viewport, path: '/' });
+    const { page, errors, context } = await open(script, { viewport, path: '/hall' });
     await page.waitForSelector('#inflight:not([hidden])', { timeout: 10000 });
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/banner-move-hall-${viewport.width}.png` });
     assert.match(await text(page, '#inflight'), new RegExp(`^Moving your seat to Sealed Hand, table ${toState.cage.table}: your last round finishes first, then the judge moves your seat\\. Nothing to approve\\. \\d:\\d\\d Go there$`));
@@ -1623,7 +1848,7 @@ test('a move still going on another page shows as a banner on any page, and fini
 test('top up at the table: the same tiles in a panel; the plan leaves, waits for the judge and puts in the difference, and a table that has moved on says so, in place', { timeout: 90000 }, async () => {
   const { id, state, token, onChain } = await seatedAtTable();
   const script = `${lace()}; ${await signedIn()} localStorage.setItem('hall.seat.${id}', ${JSON.stringify(token)}); localStorage.setItem('cage.wallet', 'io.lace.wallet'); localStorage.setItem('cage.wallet.auto', '1'); ${onChain}`;
-  const { page, context } = await open(script, { cage: BRING_CAGE, path: `/table?id=${id}` });
+  const { page, context } = await open(script, { cage: BRING_CAGE, path: `/hall/table?id=${id}` });
   await page.waitForSelector('#leave-cash #top-up:not([disabled])', { timeout: 20000 });
   await page.click('#leave-cash #top-up');
   await page.waitForSelector('#top-up-body .tile[data-amount]', { timeout: 15000 });
@@ -1654,7 +1879,7 @@ test('Support the build sits at the bottom of the cage, table, dice and receipt 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const page = await context.newPage();
   await page.route('https://fonts.**', (r) => r.abort());
-  for (const path of ['/wallet', `/table?id=${id}`, `/dice?id=${dice.id}`, '/receipt/1-1']) {
+  for (const path of ['/wallet', `/hall/table?id=${id}`, `/hall/dice?id=${dice.id}`, '/hall/receipt/1-1']) {
     await page.goto(`${BASE}${path}`);
     await page.waitForSelector('#support #support-open', { timeout: 15000 });
     assert.deepEqual(await page.$$eval('#support [data-copy]', (els) => els.map((e) => e.dataset.copy)), SUPPORT.map((s) => s.label), path);
@@ -1675,16 +1900,16 @@ test('Support the build sits at the bottom of the cage, table, dice and receipt 
 const noAnswerOpen = (page) => page.waitForSelector('#waiting.no-answer:not([hidden])', { timeout: 30000 });
 const steps = (page) => page.$$eval('#trouble-steps li', (l) => l.map((x) => x.textContent));
 
-test('Lace says nothing after a click: a pop-up with the steps, Try again and Refresh, not small text. A late answer closes it', { timeout: 60000 }, async () => {
-  const { page, errors, context } = await open(lace({ connect: 'if (window.__hang) await new Promise((r) => { window.__answer = r; });' }));
+test('1AM says nothing after a click: a pop-up with the steps, Try again and Refresh, not small text. A late answer closes it', { timeout: 60000 }, async () => {
+  const { page, errors, context } = await open(installed(oneAm({ connect: 'if (window.__hang) await new Promise((r) => { window.__answer = r; });' })));
   await page.evaluate(() => { window.__hang = true; });
-  await page.waitForSelector(LACE);
-  await page.click(LACE);
+  await page.waitForSelector(ONE_AM);
+  await page.click(ONE_AM);
   await noAnswerOpen(page);
-  assert.equal(await page.textContent('#waiting-title'), 'Lace didn’t answer');
+  assert.equal(await page.textContent('#waiting-title'), '1AM didn’t answer');
   const list = await steps(page);
   assert.equal(list.length, 4);
-  assert.match(list[0], /^Open Lace from your browser’s toolbar\.$/);
+  assert.match(list[0], /^Open 1AM from your browser’s toolbar\.$/);
   assert.match(list[1], /^Unlock it/);
   assert.match(list[2], /Try again/);
   assert.match(list[3], /Refresh this page/);
@@ -1699,11 +1924,12 @@ test('Lace says nothing after a click: a pop-up with the steps, Try again and Re
   await context.close();
 });
 
-test('Lace says nothing when the page reconnects by itself: the same pop-up, and Try again asks it again', { timeout: 60000 }, async () => {
-  const { page, errors, context } = await open(`${lace({ connect: 'if (window.__hang) await new Promise(() => {});' })}; localStorage.setItem('cage.wallet', 'io.lace.wallet'); localStorage.setItem('cage.wallet.auto', '1'); window.__hang = true;`);
+test('1AM says nothing when the page reconnects by itself: the same pop-up, and Try again asks it again', { timeout: 60000 }, async () => {
+  const { page, errors, context } = await open(`${installed(oneAm({ connect: 'if (window.__hang) await new Promise(() => {});' }))}; localStorage.setItem('cage.wallet', 'com.midnight.1am'); localStorage.setItem('cage.wallet.auto', '1'); window.__hang = true;`);
   await noAnswerOpen(page);
   assert.equal((await steps(page)).length, 4);
   await page.evaluate(() => { window.__hang = false; });
+  await page.waitForTimeout(10500); // 1AM shares a connect under 20 s old (pass #24); past that, Try again asks afresh
   await page.click('#trouble-retry');
   await page.waitForSelector('#wallet:not([hidden])', { timeout: 20000 });
   assert.ok(!(await page.isVisible('#waiting.no-answer')));

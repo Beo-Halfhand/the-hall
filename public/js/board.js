@@ -47,7 +47,7 @@ function pin() {
   const token = store.get(PLAYER_KEY);
   if (!you) {
     bar.hidden = week !== 'this';
-    bar.replaceChildren(h('p', { class: 'board-join' }, token ? 'You’re not on this week’s slate yet. ' : 'Sit at a chip table and win a round to get on the slate. ', h('a', { class: 'btn small primary', href: '/', text: 'Find a table' })));
+    bar.replaceChildren(h('p', { class: 'board-join' }, token ? 'You’re not on this week’s slate yet. ' : 'Sit at a chip table and win a round to get on the slate. ', h('a', { class: 'btn small primary', href: '/hall', text: 'Find a table' })));
     return;
   }
   bar.replaceChildren(h('ol', { class: 'board-list', 'aria-label': 'Your place' }, row(you, { pinned: true })));

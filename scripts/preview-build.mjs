@@ -1,15 +1,15 @@
 // Assembles .preview-dist for the preview Worker: public/, the cage's address, and, once built, the contract code and ZK files.
 // This page speaks cage v4b and can't read an older cage, so it needs a v4b deployment: CAGE_FILE in SEALED_CAGE_DIR (default deployment.cage4.json),
 // and a v4b build there (scripts/cage-build-check.mjs). The bundle in wallet-app/dist has to be from the same build: it is checked too.
-// Reads sealed-cage, never writes to it. Copies only the address and public settings from a deployment file.
+// Reads hall-cage, never writes to it. Copies only the address and public settings from a deployment file.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { requireV4b } from './cage-build-check.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, '.preview-dist');
-const CAGE = process.env.SEALED_CAGE_DIR ?? join(process.env.WORKSPACE ?? '..', 'sealed-cage-v4b-wire');
+const CAGE = process.env.SEALED_CAGE_DIR ?? fileURLToPath(new URL('../../hall-cage', import.meta.url));
 const PLAYER_CIRCUITS = ['deposit', 'sit', 'stand', 'withdraw', 'rescue']; // cage v4b: a revoke is a deposit, so it has no files of its own
 
 const managedIndex = join(CAGE, 'contracts', 'managed', 'sealed-cage', 'contract', 'index.js');
@@ -59,7 +59,7 @@ if (existsSync(join(bundle, 'cage.js'))) {
 }
 
 // dice-proof's player circuits, once its bundle is built. The bundle does nothing unless this Worker has DICE_PROOF = "on".
-const DICE_DIR = process.env.DICE_PROOF_DIR ?? join(process.env.WORKSPACE ?? '..', 'sealed-cage-dice-proof');
+const DICE_DIR = process.env.DICE_PROOF_DIR ?? fileURLToPath(new URL('../../hall-cage', import.meta.url));
 if (existsSync(join(bundle, 'dice-proof.js'))) {
   const managed = join(DICE_DIR, 'contracts', 'managed', 'dice-proof');
   for (const dir of ['keys', 'zkir']) mkdirSync(join(OUT, 'wallet-app', 'zk-dice', dir), { recursive: true });

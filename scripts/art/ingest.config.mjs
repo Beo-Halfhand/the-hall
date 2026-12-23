@@ -1,7 +1,6 @@
 // Where the painted originals are, and how they become sprites. Where things sit on screen is in
 // public/js/hall-config.js. Crops are fractions of the image: [x, y, width, height].
 
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const ATTACHMENTS = (process.env.ART_ORIGINALS ?? 'art-source/originals');

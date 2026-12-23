@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds public/og.jpg, the 1200x630 link-preview image (Discord, X, iMessage).
 
-Base art: The owner's picture, already cropped to 1200x630 (default $ART_ORIGINALS/Images/hall-og-1200x630.png,
+Base art: Beo's picture, already cropped to 1200x630 (default $ART_ORIGINALS/Images/hall-og-1200x630.png,
 or pass a path). The text goes on the dark left side, by the jug and chair, clear of the fireplace, cups and window:
 "The / Hall" big (hand-made 5x7 pixel font at 11x), "Sealed Hand / Cup & Claim" at 4x, "halfhand.app" at 3x.
 Brass letters, a hard one-pixel-step shadow plus a soft dark blur, and a gentle dark ramp on the left edge so it reads at Discord's small size.

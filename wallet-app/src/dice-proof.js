@@ -7,14 +7,14 @@
 import './shims/buffer-global.js';
 import * as runtime8 from '@midnight-ntwrk/compact-runtime'; // 0.16.0: the copy the generated code imports
 import { ContractState as ContractState9 } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-runtime';
-import { CostModel } from '@midnight-ntwrk/midnight-js-protocol/v9';
 import { submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
-import { dappConnectorProofProvider, dappConnectorWalletProviders } from '@midnight-ntwrk/midnight-js-dapp-connector-proof-provider';
+import { dappConnectorWalletProviders } from '@midnight-ntwrk/midnight-js-dapp-connector-proof-provider';
 import { FetchZkConfigProvider } from '@midnight-ntwrk/midnight-js-fetch-zk-config-provider';
 import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
 
 import { Contract, ledger } from './generated-dice/index.js';
 import { memoryPrivateState } from './private-state.js';
+import { provingText, walletProver } from './prover.js';
 
 const NETWORK = 'preprod';
 const STATE_ID = 'cup';
@@ -28,7 +28,7 @@ const witnesses = {
 };
 const contract = () => new Contract(witnesses); // a ledger 8 contract: the generated instance, not CompiledContract.make
 
-export async function openDiceProof({ api, address, indexerHttp, indexerWs, zkBase, walletName = 'your wallet' }) {
+export async function openDiceProof({ api, address, indexerHttp, indexerWs, zkBase, walletName = 'your wallet', trace = () => {} }) {
   let walletError = null;
   const fromWallet = async (ask) => { try { return await ask(); } catch (e) { walletError = e; throw e; } };
   const privateStateProvider = memoryPrivateState();
@@ -38,9 +38,10 @@ export async function openDiceProof({ api, address, indexerHttp, indexerWs, zkBa
   let proofProvider = null;
   async function prover() {
     if (proofProvider) return proofProvider;
-    if (typeof api.getProvingProvider !== 'function') throw new Error(`${walletName} can’t prove for a page. Update it if you can.`);
-    const inner = await fromWallet(() => dappConnectorProofProvider(api, zkConfigProvider, CostModel.initialCostModel()));
-    proofProvider = { supportedEras: inner.supportedEras, proveTx: (tx, config) => { say(`Proving with ${walletName}. Approve there if it asks.`); return fromWallet(() => inner.proveTx(tx, config)); } };
+    // Per wallet (prover.js, 11-12): the wallet's own prover when it has getProvingProvider (1AM, as before), else the local proof server it names.
+    const { provider: inner, path, uri } = await walletProver({ api, zkConfigProvider, walletName, fromWallet, trace });
+    const words = provingText(path, walletName, uri) ?? `Proving with ${walletName}. Approve there if it asks.`;
+    proofProvider = { supportedEras: inner.supportedEras, proveTx: (tx, config) => { say(words); return path === 'wallet' ? fromWallet(() => inner.proveTx(tx, config)) : inner.proveTx(tx, config); } };
     return proofProvider;
   }
   const { walletProvider: wallet, midnightProvider } = await dappConnectorWalletProviders({

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cageBuildOf, requireV4b } from '../scripts/cage-build-check.mjs';
 import { CAGE3, PLACEHOLDER, cageConfigProblems, tomlVar } from '../scripts/check-cage-config.mjs';
@@ -85,6 +85,6 @@ test('live has tNIGHT on (L2) with its own config check', () => {
   assert.equal(tomlVar(live, 'CAGE_TABLE_BASE'), '2000', 'chain tables 1001-1004 are taken; staging owns 101-1000');
   assert.match(tomlVar(live, 'CAGE_ADDRESS'), /^[0-9a-f]{64}$/);
   assert.notEqual(tomlVar(live, 'CAGE_ADDRESS'), CAGE3, 'live speaks cage v4b, not cage #3');
-  assert.match(live, /\[build\]\ncommand = "node scripts\/check-cage-config\.mjs wrangler\.toml"/);
+  assert.match(live, /\[build\]\ncommand = "node scripts\/check-cage-config\.mjs wrangler\.toml && node scripts\/ship-strip\.mjs \.preview-dist --keep wallet-app\/,agent-example\.mjs"/);   // then the comment strip
   assert.ok(!/ANCHOR_(MODE|SCOPE|PICKER|QUEUE)|AnchorQueue/.test(live), 'no seal anchoring on live');
 });

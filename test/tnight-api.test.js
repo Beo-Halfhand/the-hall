@@ -258,7 +258,7 @@ test('a table with bots waits for the float, then its bots play house chips', as
 
 // ---------- the door, and warm tables ----------
 
-const doorBody = (over = {}) => ({ cageId: A, payout: 'c'.repeat(64), expires: Math.floor(Date.now() / 1000) + 3600, verifyingKey: 'vk', signature: 'sig', name: 'The owner', avatar: 'rogue', kind: 'human', ...over });
+const doorBody = (over = {}) => ({ cageId: A, payout: 'c'.repeat(64), expires: Math.floor(Date.now() / 1000) + 3600, verifyingKey: 'vk', signature: 'sig', name: 'Beo', avatar: 'rogue', kind: 'human', ...over });
 const doorAnswer = (key, body) => call('POST', '/judge/door', { token: JUDGE, body: { key, ...body } });
 async function atTheDoor(over) {
   const d = await call('POST', '/door', { body: doorBody(over) });
@@ -293,17 +293,17 @@ test('a session at the door is pending until the judge says, and only then takes
   assert.equal((await call('POST', '/judge/door', { body: { key: row.key, ok: true } })).status, 401, 'only the judge answers');
   await doorAnswer(row.key, { ok: true, balanceStar: star(30) });
   const me = await call('GET', '/door/me', { token });
-  assert.deepEqual([me.body.status, me.body.cageId, me.body.name, me.body.balanceStar, me.body.expired], ['verified', A, 'The owner', star(30), false]);
+  assert.deepEqual([me.body.status, me.body.cageId, me.body.name, me.body.balanceStar, me.body.expired], ['verified', A, 'Beo', star(30), false]);
 
   // The player key comes from the session: naming someone else's in the request changes nothing.
-  const claim = await call('POST', `/tables/${id}/cage-seat`, { body: { doorToken: token, cageId: B, name: 'Pauly', approvedAt: 1234 } });
+  const claim = await call('POST', `/tables/${id}/cage-seat`, { body: { doorToken: token, cageId: B, name: 'Marly', approvedAt: 1234 } });
   assert.equal(claim.status, 202);
   const work = (await call('GET', '/judge/tables', { token: JUDGE })).body.tables.find((t) => t.id === id);
   assert.deepEqual(work.claims.map((c) => [c.cageId, c.door, c.signature]), [[A, true, undefined]]);
   const v = await judge('verified', id, { cageId: A, ok: true, atRiskStar: star(10), balanceStar: star(30), epoch: 1 });
   assert.equal(v.status, 200);
   const state = (await call('GET', `/tables/${id}`)).body;
-  assert.deepEqual([state.seats[0].name, state.seats[0].avatar], ['Pauly', 'rogue']);
+  assert.deepEqual([state.seats[0].name, state.seats[0].avatar], ['Marly', 'rogue']);
   assert.equal(state.cage.timings.approvedAt, 1234);
   assert.ok(state.cage.timings.seatedAt > 0);
 });

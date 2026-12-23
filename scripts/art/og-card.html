@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The link-preview card, 1200x630 (11-06, round 2): The owner's Grok table room, cropped to the lantern, the window and the table's far
+<!-- The link-preview card, 1200x630 (11-06, round 2): Beo's Grok table room, cropped to the lantern, the window and the table's far
      half; his upright Grok cup on the table with gold dice and a few coins in the lantern light; "The Hall" in the site's own heading
      serif (Cinzel), gold, with the two games under it and halfhand.app small, bottom left over the table wood. The official Midnight
      symbol, small, on the wood wall beside the tapestry, lit like the room (body.no-symbol leaves it out). Rendered by og-card.mjs. -->
@@ -16,7 +16,7 @@
     .room { position: absolute; left: 0; top: -448px; width: 1200px; height: 1800px; background: url(../../public/art/dice/table-room-1152.webp) 0 0 / 1200px 1800px no-repeat; }
     /* lantern light: a warm pool from the lamp (top centre) over the table, and dusk at the edges */
     .light { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 60% at 50% 12%, rgba(255, 196, 96, 0.22), rgba(255, 170, 60, 0.08) 45%, transparent 70%); }
-    .dusk { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 8, 22, 0.55), rgba(10, 8, 22, 0.1) 38%, transparent 55%), linear-gradient(180deg, transparent 55%, rgba(10, 8, 22, 0.45)); }
+    .dusk { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 8, 22, 0.72), rgba(10, 8, 22, 0.35) 42%, transparent 62%), linear-gradient(180deg, transparent 55%, rgba(10, 8, 22, 0.45)); }
     /* the symbol on the wood wall beside the tapestry: the brand file as it is, at the room's opacity, warmed by the lamp */
     .mark { position: absolute; left: 330px; top: 92px; width: 92px; height: 92px; opacity: 0.6; filter: sepia(0.85) saturate(1.3) brightness(1.25); mix-blend-mode: overlay; }
     .no-symbol .mark { display: none; }
@@ -32,8 +32,9 @@
     .coin { position: absolute; width: 22px; height: 10px; border-radius: 50%; background: radial-gradient(ellipse at 40% 35%, #ffe48a, #d9a12d 60%, #8a5d12); box-shadow: 0 2px 0 #6b4409, 0 4px 4px rgba(12, 6, 3, 0.6); }
     .coin.a { left: 1000px; top: 586px; } .coin.b { left: 1004px; top: 579px; } .coin.c { left: 1008px; top: 572px; }
     .coin.d { left: 1032px; top: 590px; transform: rotate(-20deg); }
-    /* the words, bottom left over the table wood */
-    .words { position: absolute; left: 54px; bottom: 44px; color: #f4efe2; }
+    /* the words, left, over the wall and the table's far edge */
+    /* 11-13: moved up from the bottom. X prints its own title over the bottom-left of a large card, so the bottom quarter (below 472) has no words */
+    .words { position: absolute; left: 54px; top: 196px; color: #f4efe2; }
     .band { position: absolute; left: 0; right: 0; bottom: 0; height: 290px; background: linear-gradient(180deg, transparent, rgba(10, 8, 22, 0.55) 60%, rgba(10, 8, 22, 0.75)); }
     .title { margin: 0; font: 700 118px/1 'Cinzel', Georgia, serif; letter-spacing: 0.02em; color: #ffc24d; text-shadow: 0 4px 0 #1c1006, 0 0 28px rgba(0, 0, 0, 0.85), 0 2px 18px rgba(0, 0, 0, 0.7); }
     .games { margin: 14px 0 0; font: 500 42px/1.1 'Alegreya SC', Georgia, serif; letter-spacing: 0.04em; color: #f4efe2; text-shadow: 0 2px 0 #1c1006, 0 0 16px rgba(0, 0, 0, 0.85); }

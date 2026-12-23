@@ -34,7 +34,7 @@ function copyButton(path) {
 }
 
 function tableEl(t) {
-  const sit = t.joinable && !t.tnight ? h('a', { class: 'btn small', href: `${t.game === 'sealed-hand' ? '/table' : '/dice'}?id=${t.id}&join=1`, text: 'Sit down' }) : null;
+  const sit = t.joinable && !t.tnight ? h('a', { class: 'btn small', href: `${t.game === 'sealed-hand' ? '/hall/table' : '/hall/dice'}?id=${t.id}&join=1`, text: 'Sit down' }) : null;
   const empty = Math.max(0, t.seats - t.players.length);
   return h('li', { class: `lobby-table ${t.phase}`, dataset: { game: t.game, id: t.id } },
     h('div', { class: 'lobby-head' },

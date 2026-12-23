@@ -76,7 +76,7 @@ export function roundRecord(view, game) {
   const table = c ? c.table : view.n;
   const round = c ? (c.chainBase ?? 0) + view.round : view.round;
   if (!Number.isInteger(table) || !Number.isInteger(round)) return null;
-  return { round, label: `Table ${table} · Round ${round}`, href: `/records/${game}/${c ? 't' : ''}${table}-${round}` };
+  return { round, label: `Table ${table} · Round ${round}`, href: `/hall/records/${game}/${c ? 't' : ''}${table}-${round}` };
 }
 
 /**

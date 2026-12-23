@@ -56,12 +56,19 @@ test('help and routes: GET /dice-tables is the help; the Hall lists the game; er
   assert.equal(help.body.name, 'Cup & Claim');
   assert.match(help.body.plaque, /I choose what to show/);
   assert.ok(help.body.routes['POST /dice-tables/:id/act']);
+  // Who checks the dice, said for both kinds of table (12-23: this said "no circuit checks it yet" six weeks after proof tables went live).
+  const said = JSON.stringify(help.body);
+  assert.doesNotMatch(said, /no circuit|checks it yet/);
+  assert.match(help.body.fairness.duel, /At an ordinary table a shut cup sends out only its count, and that count is the house's word/);
+  assert.match(help.body.fairness.proofTable, /the contract checks the zero-knowledge proof of a shut cup's count/);
+  assert.match(help.body.fairness.proofTable, /The winner of the call takes the whole pot.*then the house's side loses.*The main things left on trust there: the page/);
+  assert.match(help.body.routes['POST /dice-tables'], /proof: true with tnight: true makes a proof table/);
   const hall = await call('GET', '/api');
   assert.ok(hall.body.routes['GET /dice-tables'], 'the Hall help points here');
   const games = (await call('GET', '/games')).body.games;
   const dice = games.find((g) => g.id === 'cup-and-claim');
   assert.equal(dice.status, 'live');
-  assert.equal(dice.page, '/dice');
+  assert.equal(dice.page, '/hall/dice');
   assert.equal(dice.api, '/dice-tables');
   assert.match(dice.plaque, /the dice, or just the count/);
   assert.equal((await call('GET', '/dice-tables/not-an-id')).status, 404);
@@ -79,8 +86,8 @@ test('GET /dice/new: makes a four-seat table and redirects to its page; a second
   const first = await fetch(`${BASE}/dice/new`, { redirect: 'manual' });
   assert.equal(first.status, 302);
   const location = first.headers.get('location');
-  assert.match(location, /^\/dice\?id=[0-9a-f]{64}&join=1$/);
-  const id = location.slice(9, 73);
+  assert.match(location, /^\/hall\/dice\?id=[0-9a-f]{64}&join=1$/);
+  const id = location.slice(14, 78);
   const view = (await call('GET', `/dice-tables/${id}`)).body;
   assert.equal(view.phase, 'lobby');
   assert.equal(view.seatsTotal, 4);
@@ -228,7 +235,7 @@ test('six seats with a player purse: buy in, the seat is found by player token, 
   assert.equal(seat.body.status, 'seated');
   assert.equal(seat.body.stack, 190);
   const seats = await call('GET', '/players/me/seats', { token: player.token });
-  assert.deepEqual(seats.body.seats.map((s) => [s.game, s.page]), [['cup-and-claim', '/dice']]);
+  assert.deepEqual(seats.body.seats.map((s) => [s.game, s.page]), [['cup-and-claim', '/hall/dice']]);
   const purse = (await call('GET', '/players/me', { token: player.token })).body;
   assert.equal(purse.purse.amount, 300);
   assert.deepEqual(purse.inPlay, [{ key: `cup-and-claim:${id}`, amount: 200 }]);
@@ -238,13 +245,13 @@ test('a person with chips at one dice table is sent back to it from another, bef
   const player = (await call('POST', '/players', { body: { name: 'Wanderer' } })).body;
   assert.equal(player.purse.amount, 1000, 'a new player starts with the normal purse');
   const first = await fetch(`${BASE}/dice/new?fresh=1`, { redirect: 'manual' });
-  const idA = first.headers.get('location').slice(9, 73);
+  const idA = first.headers.get('location').slice(14, 78);
   const joinedA = await call('POST', `/dice-tables/${idA}/join`, { token: player.token, body: { kind: 'human' } });
   assert.equal(joinedA.status, 201, JSON.stringify(joinedA.body));
   assert.equal(joinedA.body.state.seats[0].chips, 995, 'the whole purse came to the table');
   assert.equal((await call('GET', '/players/me', { token: player.token })).body.purse.amount, 0);
   const second = await fetch(`${BASE}/dice/new?fresh=1`, { redirect: 'manual' });
-  const idB = second.headers.get('location').slice(9, 73);
+  const idB = second.headers.get('location').slice(14, 78);
   const joinedB = await call('POST', `/dice-tables/${idB}/join`, { token: player.token, body: { kind: 'human' } });
   assert.equal(joinedB.status, 409);
   assert.equal(joinedB.body.error, 'seated_elsewhere', 'not "your purse is empty"');
@@ -253,7 +260,7 @@ test('a person with chips at one dice table is sent back to it from another, bef
   assert.equal(topup.status, 409);
   assert.equal(topup.body.error, 'chips_in_play');
   const seats = (await call('GET', '/players/me/seats', { token: player.token })).body.seats;
-  assert.deepEqual(seats.map((s) => [s.tableId, s.stack, s.page]), [[idA, 995, '/dice']], 'the way back');
+  assert.deepEqual(seats.map((s) => [s.tableId, s.stack, s.page]), [[idA, 995, '/hall/dice']], 'the way back');
   // Back at the first table the seat is theirs again, with a new seat token.
   const back = await call('POST', `/dice-tables/${idA}/join`, { token: player.token, body: { kind: 'human' } });
   assert.equal(back.status, 200);
@@ -261,7 +268,7 @@ test('a person with chips at one dice table is sent back to it from another, bef
   // An agent may hold seats at several tables, as before.
   const agent = (await call('POST', '/players', { body: { name: 'Agent' } })).body;
   assert.equal((await call('POST', `/dice-tables/${idA}/join`, { token: agent.token, body: { kind: 'agent' } })).status, 409, 'table A has started');
-  const idC = (await fetch(`${BASE}/dice/new?fresh=1`, { redirect: 'manual' })).headers.get('location').slice(9, 73);
+  const idC = (await fetch(`${BASE}/dice/new?fresh=1`, { redirect: 'manual' })).headers.get('location').slice(14, 78);
   assert.equal((await call('POST', `/dice-tables/${idC}/join`, { token: agent.token, body: { kind: 'agent', buyIn: 100 } })).status, 201);
 });
 

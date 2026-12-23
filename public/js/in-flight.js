@@ -1,4 +1,4 @@
-// A move or cash-out in progress, on any page (11-09: The owner pressed Menu in the middle of a move, and the next page didn't know a move was on).
+// A move or cash-out in progress, on any page (11-09: Beo pressed Menu in the middle of a move, and the next page didn't know a move was on).
 // The page that runs it records it here; every page with the top menu shows it as a banner until it is done, and a move is finished from
 // wherever the player is: the claim it made is watched, and once the judge has seated them the seat is theirs on that table's page.
 // Light on purpose: no wallet and no cage code, so the Hall and the board can load it too.
@@ -40,7 +40,7 @@ export function endInFlight() {
 }
 
 const clock = (since) => { const s = Math.max(0, Math.round((Date.now() - since) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const here = (rec) => rec.kind === 'move' && new URLSearchParams(location.search).get('id') === rec.to?.tableId && location.pathname === rec.to?.page;
+const here = (rec) => rec.kind === 'move' && new URLSearchParams(location.search).get('id') === rec.to?.tableId && location.pathname.replace(/^\/hall(?=\/)/, '') === String(rec.to?.page ?? '').replace(/^\/hall(?=\/)/, ''); // '/table' saved before the 12-18 move is the same page
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);

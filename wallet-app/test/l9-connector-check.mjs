@@ -7,7 +7,6 @@ import { WebSocket } from 'ws';
 globalThis.WebSocket = WebSocket;
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, normalize } from 'node:path';
 import * as Rx from 'rxjs';
 
@@ -66,7 +65,13 @@ const wp = await MidnightWalletProvider.withWallet({ info() {}, warn() {}, error
 const api = new DAppConnectorWalletAdapter(wp, env);
 // testkit's adapter proves in-process with ZKIR v3 only (compactc 0.36 output), and cage4's kept 0.31.1 circuits are ZKIR v2. So by
 // default this wallet proves on proof server 9, as a Lace set to use a proof server does (CHECK_PROVER=testkit keeps testkit's).
-if (process.env.CHECK_PROVER !== 'testkit') {
+if (process.env.CHECK_PROVER === 'lace') {
+  // 11-12: a wallet the way Lace was without getProvingProvider. The page's own fallback must prove: getConfiguration's proverServerUri,
+  // here Lace's default local proof server (proof server 9 on :6300). The wallet still balances, signs and submits.
+  Object.defineProperty(api, 'getProvingProvider', { value: undefined, configurable: true });
+  const config = api.getConfiguration.bind(api);
+  api.getConfiguration = async () => ({ ...(await config()), proverServerUri: 'http://localhost:6300' });
+} else if (process.env.CHECK_PROVER !== 'testkit') {
   const { httpClientProvingProvider } = await import('@midnight-ntwrk/midnight-js-http-client-proof-provider');
   const { NodeZkConfigProvider } = await import('@midnight-ntwrk/midnight-js-node-zk-config-provider');
   const proving = httpClientProvingProvider(env.proofServer, new NodeZkConfigProvider(BUILD, { verify: 'require-if-present' }));
@@ -78,7 +83,9 @@ const code = await import('../src/cage.js');
 const address = JSON.parse(readFileSync(join(L9, 'deployment.cage4.json'), 'utf8')).address;
 const bech32 = ks.getBech32Address().asString?.() ?? String(ks.getBech32Address());
 const sk = readFileSync(join(L9, '.wallets', `${WHO}.cage-key`), 'utf8').trim();
-const session = await code.openCage({ api, address, indexerHttp: env.indexer, indexerWs: env.indexerWS, walletAddress: bech32, zkBase, walletName: 'the test wallet' });
+const traced = [];
+const session = await code.openCage({ api, address, indexerHttp: env.indexer, indexerWs: env.indexerWS, walletAddress: bech32, zkBase, walletName: 'the test wallet', trace: (l) => traced.push(l) });
+if (process.env.CHECK_PROVER === 'lace') check('this wallet has no getProvingProvider (as Lace without it)', typeof api.getProvingProvider !== 'function');
 const before = await session.read(sk);
 check('read cage4 through the bundle code (ledger 9 state, 0.16 build)', before.escapeSecs === 1800n && before.maxGrant === 2592000n, `balance ${before.balance} STAR · bound ${before.bound} · ours ${before.ours} · seat ${before.seat ? 'yes' : 'none'}`);
 check('this wallet is the payout address', before.ours === true);
@@ -92,6 +99,7 @@ if (SEND) {
   const mid = await session.read(sk);
   check('deposit 1 tNIGHT landed and the balance moved by exactly 1,000,000 STAR', String(dep.status) === 'SucceedEntirely' && mid.balance - before.balance === 1_000_000n, `stages: ${stages.join(' → ')}`);
   check('sent() is true after a submit', session.sent() === true);
+  if (process.env.CHECK_PROVER === 'lace') check('it proved through the page’s HTTP fallback on localhost:6300', traced.some((l) => /HTTP proof server http:\/\/localhost:6300/.test(l)) && stages.some((s) => /^Proving on this computer’s proof server \(localhost:6300\)/.test(s)), traced.filter((l) => /prover/.test(l)).join(' | '));
   await save();
   await Rx.firstValueFrom(wallet.state().pipe(Rx.filter((s) => s.isSynced)));
   const wd = await session.call('withdraw', sk, [1_000_000n], () => {});

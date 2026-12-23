@@ -15,7 +15,7 @@ const { state } = cage;
 
 const query = new URLSearchParams(location.search);
 const BRING_ID = /^[0-9a-f]{64}$/.exec(query.get('table') ?? '')?.[0] ?? null; // a table's link, as the pages had it
-const BRING_GAME = query.get('game') === 'cup-and-claim' ? { api: '/dice-tables', page: '/dice', name: 'Cup & Claim' } : { api: '/tables', page: '/table', name: 'Sealed Hand' };
+const BRING_GAME = query.get('game') === 'cup-and-claim' ? { api: '/dice-tables', page: '/hall/dice', name: 'Cup & Claim' } : { api: '/tables', page: '/hall/table', name: 'Sealed Hand' };
 const TOPUP = query.has('topup');
 const CASHOUT = query.has('cashout');
 const WHOLE_CHIP = 1_000_000n;
@@ -332,7 +332,7 @@ async function start() {
   mountConnectStatus($('connect-root'));
   buy = mountBuyIn($('buy-body'), {
     table: null, tableId: BRING_ID, game: BRING_GAME, topup: TOPUP, name: () => bring.hallName, avatar: () => bring.avatar, blocked,
-    onSeated: goToTable, onDone: () => { playTnight(); render(); cage.offerGo('Go to the Hall', '/'); }, onHall: () => render(),
+    onSeated: goToTable, onDone: () => { playTnight(); render(); cage.offerGo('Go to the Hall', '/hall'); }, onHall: () => render(),
   });
   cage.on(() => { if (seatedHere() && !state.running && $('trouble') && !$('trouble').hidden) bring.autoClaimed = true; }); // a seat the table or the judge refused is not claimed again by itself
   $('bring-to-hall').addEventListener('click', playTnight);

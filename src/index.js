@@ -18,8 +18,10 @@ import { indexerRoute } from './platform/indexer.js';
 import { anchorConfig, anchorRoute } from './platform/anchor.js';
 import { checkIpLimit, checkKeyLimit } from './platform/limits.js';
 import { lobbyRoute, watchRoute } from './platform/lobby.js';
+import { diceProofStatus } from './platform/dice-house-status.js';
 import { agentSettingsRoute, agentTnightOn } from './platform/agent-settings.js';
-import { bearer, fail, homeRedirect, withImageCache, withPreviewText, withSocialOrigin, isTablePage, isWalletPath, json, radioConfig, walletPageOn, withPageHeaders, withSvgHeaders, withWalletHeaders } from './platform/http.js';
+import { bearer, fail, homeRedirect, withImageCache, withLandingHeaders, withPreviewText, withSocialOrigin, isTablePage, isWalletPath, json, radioConfig, walletPageOn, withPageHeaders, withSvgHeaders, withWalletHeaders } from './platform/http.js';
+import { hallPageFile, oldPageRedirect, recordPageMoved, varyForHall, wantsHallPage } from './platform/hall-paths.js';
 
 export { Table } from './games/sealed-hand/index.js';
 export { DiceTable } from './games/cup-and-claim/index.js';
@@ -31,7 +33,7 @@ export { AnchorQueue } from './platform/anchor-queue.js';
 const API_HELP = {
   name: 'Sealed Hand',
   routes: {
-    'GET /hall': "The doorman's welcome and the rules, as text.",
+    'GET /hall': "The doorman's welcome and the rules, as JSON (a browser opening /hall gets the Hall's page). Since 12-18 the Hall's pages are under /hall: /hall/start, /hall/lobby, /hall/table, /hall/dice, /hall/records, /hall/leaderboard, /hall/agents, /hall/terms. Their old addresses send you there. Every API route here stayed where it was.",
     'GET /receipt/:number': 'Where the server has tNIGHT on. A round\'s public receipt, such as /receipt/114-47: fingerprint, opened seed, claim, call, chips moved, settle transaction. Add .json for the data. GET /receipts/:table lists a table\'s.',
     'GET /radio': 'The Hall radio, Midnight Radio by TomJon & dvnc: { radio: { url, credit, link } }, or { radio: null } until a stream address is set. Pages play it only when someone presses play.',
     'GET /records': 'The Records page: every Cup & Claim and Sealed Hand round has a public number, shown at its table as "Table 3 · Round 41". GET /records/search?table=3&round=41 finds rounds by table and round (either, or neither for the latest; &game=sealed-hand for Sealed Hand), GET /records/cup-and-claim/3-41.json is one round: the dice fingerprint posted before the deal, the opened secret, the claim, the call, the result, the chips moved, and for a tNIGHT round (t114-47) the settle transaction. GET /records/sealed-hand/3-41.json is a Sealed Hand round: who was dealt in, every claim and what the table made of it, the result and the chips moved. No card is in it.',
@@ -40,7 +42,7 @@ const API_HELP = {
     'GET /dice-tables': 'Cup & Claim, the upstairs dice table: its own routes, phases and actions, in the same shape as these.',
     'GET /dice/new': 'A plain link: sends you to a Cup & Claim table that is waiting for players, or makes a fresh four-seat one (bots fill the rest) and sends you there. ?fresh=1 always makes a new one.',
     'GET /games': 'Every game with its status and open tables.',
-    'GET /lobby/tables': 'Every open table, both games, in one list: who sits there (kind human, agent or house) and a watch link. The page is /lobby.',
+    'GET /lobby/tables': 'Every open table, both games, in one list: who sits there (kind human, agent or house) and a watch link. The page is /hall/lobby.',
     'POST /lobby/open': '{ game: "sealed-hand" | "cup-and-claim", seats?, lobbySeconds? } a play-chip table with a free seat: one waiting in its lobby, or a new one when they are full. Then POST its /join.',
     'GET /watch/:game/:n': 'A spectator link: table n of that game, watching. No seat and no hand.',
     'GET /agents/llms.txt': 'Everything an agent needs, as plain text: the loop, both games, the limits. /agents/openapi.json is the same as OpenAPI 3.1.',
@@ -113,6 +115,23 @@ const API_HELP = {
     straightFlush: '[8]',
   },
 };
+
+/** A Hall page under /hall: the asset file behind it, with the headers it had at its old address. */
+async function hallPage(request, env, file, origin) {
+  const page = await env.ASSETS.fetch(new Request(new URL(file, request.url), request));
+  if (page.status === 404) return fail(404, 'not_found', 'No such route. GET /api lists them.');
+  if (walletPageOn(env) && isTablePage(file)) return withWalletHeaders(page, { radio: radioConfig(env) });
+  const served = file === '/hall' ? withPreviewText(page, env) : page;
+  return withPageHeaders(withSocialOrigin(served, origin), { radio: radioConfig(env) });
+}
+
+/** /records, /records/<game>/<n> and /receipt/<n> opened as a page (not .json, not Accept: application/json). */
+function isRecordPage(request, parts) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+  if ((request.headers.get('accept') ?? '').includes('application/json')) return false;
+  if (parts[0] === 'records') return parts.length === 1 || (parts.length === 3 && !parts[2].endsWith('.json'));
+  return parts[0] === 'receipt' && parts.length === 2 && !parts[1].endsWith('.json');
+}
 
 async function listGames(env) {
   const res = await directoryStub(env).fetch('https://directory/list');
@@ -189,7 +208,7 @@ async function playersRoute(request, env, parts) {
 
 export default {
   async fetch(request, env) {
-    const moved = homeRedirect(request.url);
+    const moved = homeRedirect(request.url) ?? oldPageRedirect(request);
     if (moved) return moved;
 
     const { pathname, origin } = new URL(request.url);
@@ -203,7 +222,11 @@ export default {
       case 'api':
         return isGet && parts.length === 1 ? json(API_HELP) : fail(404, 'not_found', 'Use GET /api.');
       case 'hall':
-        return isGet && parts.length === 1 ? json({ ...doormanFor(env, request.url), avatars: AVATARS, features: { radio: radioConfig(env), tnight: env.TNIGHT_TABLES === 'on', agentTnight: agentTnightOn(env), wallet: walletPageOn(env), fresh: env.FRESH_START === 'on', anchor: anchorConfig(env).on ? { mode: anchorConfig(env).mode, scope: anchorConfig(env).scope, picker: anchorConfig(env).picker } : null, dealByPlayer: env.DEAL_BY_PLAYER === 'on' }, games: await listGames(env) }) : fail(404, 'not_found', 'Use GET /hall.');
+        if (parts.length === 1 && wantsHallPage(request)) return varyForHall(await hallPage(request, env, '/hall', origin));
+        if (parts[1] === 'records') return withSocialOrigin(await recordsRoute(request, env, parts.slice(1)), origin);
+        if (parts[1] === 'receipt' || parts[1] === 'receipts') return receiptRoute(request, env, parts.slice(1));
+        if (parts.length > 1) return hallPageFile(pathname) && isGet ? hallPage(request, env, hallPageFile(pathname), origin) : fail(404, 'not_found', 'No such page. The Hall is at /hall.');
+        return isGet ? varyForHall(json({ ...doormanFor(env, request.url), avatars: AVATARS, features: { radio: radioConfig(env), tnight: env.TNIGHT_TABLES === 'on', agentTnight: agentTnightOn(env), wallet: walletPageOn(env), fresh: env.FRESH_START === 'on', anchor: anchorConfig(env).on ? { mode: anchorConfig(env).mode, scope: anchorConfig(env).scope, picker: anchorConfig(env).picker } : null, dealByPlayer: env.DEAL_BY_PLAYER === 'on', diceProof: await diceProofStatus(env) }, games: await listGames(env) })) : fail(404, 'not_found', 'Use GET /hall.');
       case 'games':
         return isGet && parts.length === 1 ? json({ games: await listGames(env), features: { wallet: walletPageOn(env), fresh: env.FRESH_START === 'on' } }) : fail(404, 'not_found', 'Use GET /games.');
       case 'players':
@@ -213,8 +236,10 @@ export default {
         break;
       case 'receipt':
       case 'receipts':
+        if (isRecordPage(request, parts)) return recordPageMoved(request);
         return receiptRoute(request, env, parts);
       case 'records':
+        if (isRecordPage(request, parts)) return recordPageMoved(request);
         return withSocialOrigin(await recordsRoute(request, env, parts), origin); // the Records pages carry the card tags too
       case 'lobby':
         if (parts.length === 1) break; // the page, /lobby
@@ -251,8 +276,7 @@ export default {
       if (game.route && parts[0] === game.api.slice(1)) return game.route(request, env, parts);
     }
 
-    // Start here (a permanent page; its test-build parts show only where FRESH_START is on): /start, and /test, its first address.
-    if (pathname === '/start') return withPageHeaders(withSocialOrigin(await env.ASSETS.fetch(new Request(new URL('/test', request.url), request)), origin), { radio: radioConfig(env) });
+    // Start here (/start, and /test before it) moved to /hall/start on 12-18: oldPageRedirect sends both there.
     const walletPath = isWalletPath(pathname);
     if (walletPath && !walletPageOn(env)) return fail(404, 'not_found', 'No such route. GET /api lists them.');
     // An agent's owner signs its settings with a wallet, so the page gets the wallet page's headers; it is there only where agents play tNIGHT.
@@ -262,8 +286,9 @@ export default {
     if (page.status === 404) return fail(404, 'not_found', 'No such route. GET /api lists them.');
     if (walletPath || ownerPage || (walletPageOn(env) && isTablePage(pathname))) return withWalletHeaders(page, { radio: radioConfig(env) });
     if (pathname.endsWith('.svg')) return withSvgHeaders(page);
-    if (pathname === '/og.jpg') return withImageCache(page);
-    const served = pathname === '/' || pathname === '/index.html' ? withPreviewText(page, env) : page;
-    return withPageHeaders(withSocialOrigin(served, origin), { radio: radioConfig(env) });
+    if (pathname === '/og.jpg' || (pathname.startsWith('/cards/') && pathname.endsWith('.jpg'))) return withImageCache(page); // link cards: pages name them with ?v=<hash>
+    // halfhand.app's root (12-18): the landing for every Halfhand game, and its own files under /front/. Self-hosted fonts, clips and sound.
+    if (pathname === '/' || pathname.startsWith('/front/')) return withLandingHeaders(withSocialOrigin(page, origin));
+    return withPageHeaders(withSocialOrigin(page, origin), { radio: radioConfig(env) });
   },
 };

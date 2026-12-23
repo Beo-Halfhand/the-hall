@@ -13,7 +13,7 @@
 
 export const STAR_PER_CHIP = 1_000_000;
 export const CAGE_ROUND_CAP = 1000; // cage #3's roundCap, in chips: fixed in the contract
-export const CAGE_TURN_MS = 15_000; // a slow round has to fit inside the cage's 30-minute escape: see sealed-cage/NOTES.md
+export const CAGE_TURN_MS = 15_000; // a slow round has to fit inside the cage's 30-minute escape: see hall-cage/NOTES.md
 export const MAX_PENDING_CLAIMS = 8;
 // How a stand's clock is kept. A hold for a standing player ends HOLD_MARGIN (180 s) before their stand runs out (sealed-cage scripts/judge-plan.mjs). This ends the round
 // before that, so their line exists when the hold ends. A round is forced to its end only this close to a deadline: an honest table never sees it.

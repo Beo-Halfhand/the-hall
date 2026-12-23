@@ -5,7 +5,6 @@
 // Prints what the page said (the Indexer check, the cage line, the first-step note, the DUST badge) and exits 1 if the cage was not read.
 import { createRequire } from 'node:module';
 import { readFileSync, mkdirSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const ROOT = new URL('../..', import.meta.url).pathname;

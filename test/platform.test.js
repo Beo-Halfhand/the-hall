@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { TOPUP_EVERY_MS, topUpCheck } from '../src/platform/chips.js';
 import { homeRedirect } from '../src/platform/http.js';
@@ -14,7 +13,7 @@ test('redirect: the old address goes home with a 301, keeping path and query', (
   const res = homeRedirect('https://sealedhand.halfhand.dev/table?id=abc&watch=1');
   assert.equal(res.status, 301);
   assert.equal(res.headers.get('location'), 'https://halfhand.app/table?id=abc&watch=1');
-  assert.equal(homeRedirect('https://sealedhand.halfhand.dev/').headers.get('location'), 'https://halfhand.app/');
+  assert.equal(homeRedirect('https://sealedhand.halfhand.dev/').headers.get('location'), 'https://halfhand.app/hall', 'the old host was only the Hall: its root goes to /hall (12-18)');
   for (const url of ['https://halfhand.app/', 'http://127.0.0.1:8799/', 'https://other.halfhand.dev/']) assert.equal(homeRedirect(url), null, url);
 });
 
@@ -142,7 +141,7 @@ test('the purse seam: one view, the house today, ready to say where a wallet\'s 
 });
 
 test('the rename: no page or message says bank', () => {
-  for (const page of ['public/index.html', 'public/table.html', 'public/recover.html', 'public/js/room.js', 'public/js/table.js', 'public/js/settings.js', 'public/js/recover.js', 'public/css/inn.css', 'src/platform/doorman.js', 'src/index.js', 'src/games/sealed-hand/table.js']) {
+  for (const page of ['public/hall.html', 'public/table.html', 'public/recover.html', 'public/js/room.js', 'public/js/table.js', 'public/js/settings.js', 'public/js/recover.js', 'public/css/inn.css', 'src/platform/doorman.js', 'src/index.js', 'src/games/sealed-hand/table.js']) {
     assert.ok(!/bank/i.test(file(page)), page);
   }
 });
@@ -202,7 +201,7 @@ test('lobby: options, game names, rows with each seat as human, agent or house',
   assert.deepEqual([d.humans, d.agents, d.house], [1, 1, 1]);
   assert.equal(d.watch, '/watch/cup-and-claim/3');
   assert.equal(d.api, '/dice-tables/d1');
-  assert.equal(rows.find((r) => r.id === 's1').watch, '/table?id=s1&watch=1', 'a table with no number yet: the page link');
+  assert.equal(rows.find((r) => r.id === 's1').watch, '/hall/table?id=s1&watch=1', 'a table with no number yet: the page link');
   assert.equal(lobbyRows({ 'sealed-hand': [{ id: 't1', n: 9, table: 178, tnight: true, seats: 4, seatsFilled: 0, phase: 'lobby', faces: [] }] })[0].cageTable, 178, 'a tNIGHT table keeps its cage number');
 });
 

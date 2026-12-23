@@ -6,8 +6,9 @@ import { h, kickerTail, receiptBoxes, statusLine } from './receipt-view.js';
 // window over a table uses; the checks run in this browser with nothing from the server but the receipt.
 
 const $ = (id) => document.getElementById(id);
-// One page for both: /receipt/114-47 (a tNIGHT round) and /records/<game>/<number> (any round, play chips or tNIGHT).
-const path = location.pathname.replace(/\.json$/, '');
+// One page for both: /receipt/114-47 (a tNIGHT round) and /records/<game>/<number> (any round, play chips or tNIGHT). Since 12-18 the
+// page is at /hall/receipt/… and /hall/records/…; the JSON stayed at the old address, which is what jsonHref names.
+const path = location.pathname.replace(/\.json$/, '').replace(/^\/hall(?=\/)/, '');
 const number = /^\/receipt\/(\d+-\d+)$/.exec(path)?.[1] ?? /^\/records\/[a-z-]+\/(t?\d+-\d+)$/.exec(path)?.[1];
 const isRecord = path.startsWith('/records/');
 const jsonHref = isRecord ? `${path}.json` : `/receipt/${number}.json`;
@@ -16,7 +17,7 @@ function render(r) {
   document.title = `${r.label} · ${isRecord ? 'record' : 'receipt'}`;
   $('title').textContent = r.label;
   const kicker = document.querySelector('.receipt-kicker');
-  if (isRecord && kicker) kicker.replaceChildren(h('a', { href: '/' }, 'The Hall'), ' · ', h('a', { href: r.game === 'sealed-hand' ? '/records?game=sealed-hand' : '/records' }, 'Records'), ` · ${kickerTail(r)}`);
+  if (isRecord && kicker) kicker.replaceChildren(h('a', { href: '/hall' }, 'The Hall'), ' · ', h('a', { href: r.game === 'sealed-hand' ? '/hall/records?game=sealed-hand' : '/hall/records' }, 'Records'), ` · ${kickerTail(r)}`);
   $('status').textContent = statusLine(r);
   $('body').replaceChildren(...receiptBoxes(r, { jsonHref }, state));
 }

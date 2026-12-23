@@ -12,15 +12,16 @@ routes = [
 ]
 
 # The room's radio: an https stream address. Empty hides the button. Credit is the line shown under it.
+# The build checks CAGE_ADDRESS, then strips comments from .preview-dist (public/ keeps them).
 [build]
-command = "node scripts/check-cage-config.mjs wrangler.toml"
+command = "node scripts/check-cage-config.mjs wrangler.toml && node scripts/ship-strip.mjs .preview-dist --keep wallet-app/,agent-example.mjs"
 
 [vars]
 RADIO_URL = "https://radio.midnightradio.cloud/listen/midnight-radio/radio.mp3"
 RADIO_CREDIT = ""
 # One-time purse restoration: "<playerId>:<chips>". Leave empty. See src/platform/chips.js.
 PURSE_GRANT = ""
-# tNIGHT on (The owner, 11-10, L2): tNIGHT tables on Preprod (test tokens, no real money) on cage v4b, the same cage as staging. Live's
+# tNIGHT on (Beo, 11-10, L2): tNIGHT tables on Preprod (test tokens, no real money) on cage v4b, the same cage as staging. Live's
 # tables are numbered from 2000: chain tables 1001-1004 were used by the two-site judge's test stand-in, and staging owns 101-1000.
 # Needs the two-site judge pointed at this Worker and the JUDGE_TOKEN and INDEXER_KEY secrets. No seal anchoring on live (no anchor
 # settings, no anchor queue binding): the seal anchor refuses live hosts, and the queue's migration would block a rollback.
@@ -29,6 +30,13 @@ CAGE_ADDRESS = "3ac0427139f8008df29a7aec1476e7efaca05c69f8dd1a3968edd6cdbe5cd6e4
 CAGE_TABLE_BASE = "2000"
 WALLET_PAGE = "on"
 INDEXER_UPSTREAM = "https://midnight-preprod.blockfrost.io/api/v0"
+# Dice checked on chain (Beo's yes, 11-11), for a Cup & Claim table opened with { tnight: true, proof: true }. Checked first on staging,
+# 11-11: a Ledger 9 proof table, two rounds, a proven shut cup and a shown one, 20 of 20 checks (hall-cage's
+# e2e run). Needs the secret DICE_HOUSE_TOKEN on this Worker FIRST (without it, a proof table can be opened but
+# dice-house can't reach it, so its rounds void), and dice-house running with DICE_HOUSE_URL=https://halfhand.app. See docs/DICE-PROOF.md
+# in hall-cage.
+DICE_PROOF = "on"
+DICE_PROOF_ADDRESS = "c2459aac56301d3714f5bbc313534046b39c79e666d38e7fbe57445bfe5321c9"
 
 # Bot voices and suggested quick lines. The model name is in src/platform/voice.js.
 [ai]

@@ -75,7 +75,7 @@ const shot = async (page, name, full = true) => { if (SHOTS) await page.screensh
 
 test('Records: the latest rounds, then a search by table and round, then the round itself', async () => {
   const { context, page } = await session();
-  await page.goto(`${BASE}/records`);
+  await page.goto(`${BASE}/hall/records`);
   await page.waitForSelector('.rec-item');
   assert.ok(await page.$$eval('.rec-item', (a) => a.length) >= 3, 'rounds one and two, and the sealed third');
   assert.match(await page.innerText('#status'), /latest/i);
@@ -100,13 +100,13 @@ test('Records: the latest rounds, then a search by table and round, then the rou
   await page.click('#f-go');
   assert.match(await page.innerText('#status'), /whole numbers/);
 
-  await page.goto(`${BASE}/records?table=${table}`);
+  await page.goto(`${BASE}/hall/records?table=${table}`);
   await page.waitForSelector('.rec-item');
   assert.deepEqual(await page.$$eval('.rec-head a', (a) => a.map((x) => x.textContent)), [3, 2, 1].map((n) => `Cup & Claim · table ${table} · round ${n}`), 'newest first');
   // A click on a round opens its receipt here: status, game, table and round, result, chips, the round ID with Copy, the times.
   await page.click(`.rec-item[data-number="${table}-1"] .rec-head a`);
   await page.waitForSelector('#receipt[open]');
-  assert.equal(page.url(), `${BASE}/records?table=${table}`, 'still on the list');
+  assert.equal(page.url(), `${BASE}/hall/records?table=${table}`, 'still on the list');
   assert.equal(await page.textContent('#receipt-title'), 'Round 1');
   assert.equal(await page.textContent('#rx-status'), 'opened');
   assert.equal(await page.textContent('#rx-id'), `cup-and-claim/${table}-1`);
@@ -129,7 +129,7 @@ test('Records: the latest rounds, then a search by table and round, then the rou
   await page.click('#rx-close');
   await page.click(`.rec-item[data-number="${table}-1"] .rec-head a`);
   await page.click('#rx-full');
-  await page.waitForURL(`${BASE}/records/cup-and-claim/${table}-1`);
+  await page.waitForURL(`${BASE}/hall/records/cup-and-claim/${table}-1`);
   await page.waitForSelector('#rc-fingerprint');
   assert.equal(await page.textContent('h1'), `Cup & Claim · table ${table} · round 1`);
   assert.ok(!(await page.$('#rc-tx')), 'play chips: no chain transaction');
@@ -149,11 +149,11 @@ test('Records: the latest rounds, then a search by table and round, then the rou
 
 test('Records on a phone: no sideways scroll, the form wraps, a round reads in one column', async () => {
   const { context, page } = await session(PHONE);
-  await page.goto(`${BASE}/records?table=${table}`);
+  await page.goto(`${BASE}/hall/records?table=${table}`);
   await page.waitForSelector('.rec-item');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no side scroll');
   await shot(page, 'records-phone');
-  await page.goto(`${BASE}/records/cup-and-claim/${table}-2`);
+  await page.goto(`${BASE}/hall/records/cup-and-claim/${table}-2`);
   await page.waitForSelector('#rc-fingerprint');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no side scroll on a round');
   await shot(page, 'record-phone');
@@ -170,12 +170,12 @@ async function seatedAt(id, token, options = DESKTOP) {
 
 test('each table shows its round up top as "Table 3 · Round 41", no longer a link; once the round has ended, "This round\'s receipt" opens the checked record in a window over the table, with the full page a link inside', async () => {
   const { context, page } = await seatedAt(hand.id, hand.token);
-  await page.goto(`${BASE}/table?id=${hand.id}`);
+  await page.goto(`${BASE}/hall/table?id=${hand.id}`);
   await page.waitForSelector('#round-no');
   assert.ok(Number.isInteger(hand.table));
   assert.equal(await page.textContent('#round-no'), `Table ${hand.table} · Round 1`);
   assert.equal(await page.textContent('#phase'), `Table ${hand.table} · Round 1 over`, 'the rest of the line is as it was');
-  assert.equal(await page.$('a#round-no'), null, 'the number is not a link: a record of a round in play is nearly empty (The owner, 11-07)');
+  assert.equal(await page.$('a#round-no'), null, 'the number is not a link: a record of a round in play is nearly empty (Beo, 11-07)');
   await page.waitForSelector('#round-receipt-open:not([hidden])');
   assert.equal((await page.textContent('#round-receipt-open')).trim(), 'This round’s receipt');
   assert.match(await page.textContent('#sp-seal-row'), /Deck seal/, 'the seal in the status panel');
@@ -183,7 +183,7 @@ test('each table shows its round up top as "Table 3 · Round 41", no longer a li
   await shot(page, 'round-no-hand-desktop', false);
   await page.click('#round-receipt-open');
   await page.waitForSelector('#receipt-window[open] #rc-result');
-  assert.equal(await page.getAttribute('#rw-full', 'href'), `/records/sealed-hand/${hand.table}-1`);
+  assert.equal(await page.getAttribute('#rw-full', 'href'), `/hall/records/sealed-hand/${hand.table}-1`);
   assert.equal(await page.getAttribute('#rw-full', 'target'), '_blank', 'the table stays open');
   assert.match(await page.innerText('#receipt-window'), /Deck seal/);
   assert.match(await page.innerText('#receipt-window #rc-deal'), /Dealt in: .*Dealer/);
@@ -220,7 +220,7 @@ test('each table shows its round up top as "Table 3 · Round 41", no longer a li
   await context.close();
 
   const d = await seatedAt(dice.id, dice.token);
-  await d.page.goto(`${BASE}/dice?id=${dice.id}`);
+  await d.page.goto(`${BASE}/hall/dice?id=${dice.id}`);
   await d.page.waitForSelector('#round-no');
   assert.equal(await d.page.textContent('#round-no'), `Table ${table} · Round 3`);
   assert.match(await d.page.textContent('#phase'), new RegExp(`^Table ${table} · Round 3( · | over)`));
@@ -228,7 +228,7 @@ test('each table shows its round up top as "Table 3 · Round 41", no longer a li
   const over = /over$/.test(await d.page.textContent('#phase'));
   assert.equal(await d.page.$eval('#round-receipt-open', (e) => e.hidden), !over, 'the receipt button only once the round has ended');
   await shot(d.page, 'round-no-dice-desktop', false);
-  await d.page.goto(`${BASE}/records/cup-and-claim/${table}-1`);
+  await d.page.goto(`${BASE}/hall/records/cup-and-claim/${table}-1`);
   await d.page.waitForSelector('#rc-chips');
   assert.doesNotMatch(await d.page.innerText('#rc-chips'), /its bots, one line/, 'nor at a Cup & Claim play table');
   assert.match(await d.page.innerText('#rc-chips'), /Probe/);
@@ -237,7 +237,7 @@ test('each table shows its round up top as "Table 3 · Round 41", no longer a li
 });
 
 test('the link on a phone: the status line wraps, and nothing scrolls sideways', async () => {
-  for (const [path, id, token] of [[`/table?id=${hand.id}`, hand.id, hand.token], [`/dice?id=${dice.id}`, dice.id, dice.token]]) {
+  for (const [path, id, token] of [[`/hall/table?id=${hand.id}`, hand.id, hand.token], [`/hall/dice?id=${dice.id}`, dice.id, dice.token]]) {
     const { context, page } = await seatedAt(id, token, PHONE);
     await page.goto(`${BASE}${path}`);
     await page.waitForSelector('#round-no');
@@ -252,7 +252,7 @@ test('the link on a phone: the status line wraps, and nothing scrolls sideways',
 
 test('Records for Sealed Hand: the game picker, the round, and its line', async () => {
   const { context, page } = await session();
-  await page.goto(`${BASE}/records?game=sealed-hand&table=${hand.table}`);
+  await page.goto(`${BASE}/hall/records?game=sealed-hand&table=${hand.table}`);
   await page.waitForSelector('.rec-item');
   assert.equal(await page.$eval('#f-game', (e) => e.value), 'sealed-hand');
   assert.equal(await page.textContent('.rec-head a'), `Sealed Hand · table ${hand.table} · round 1`);
@@ -276,7 +276,7 @@ test('Records for Sealed Hand: the game picker, the round, and its line', async 
 
 test('a round number that is not there says so', async () => {
   const { context, page } = await session();
-  await page.goto(`${BASE}/records/cup-and-claim/999999-1`);
+  await page.goto(`${BASE}/hall/records/cup-and-claim/999999-1`);
   await page.waitForFunction(() => /No record/.test(document.getElementById('status').textContent));
   await context.close();
 });

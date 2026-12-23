@@ -2,7 +2,8 @@ The Hall
 Copyright 2026 Beo Halfhand
 
 Licensed under the Apache License, Version 2.0 (see LICENSE): the code and
-the Hall's own art (public/art, art-source). Commits before 2026-11-12 were
+the Hall's own art (public/art, art-source, public/og.jpg apart from the logo in
+it, and the Hall's pictures under public/cards and public/front). Commits before 2026-11-12 were
 published under the MIT License.
 
 EXCLUDED FROM THE APACHE LICENSE: MIDNIGHT'S LOGO
@@ -12,7 +13,7 @@ attribution, to say the Hall is built on the Midnight Network, unaltered and
 under Midnight's brand guidelines. They are not licensed under Apache-2.0 or
 any other license by this repository, and no right to use them is granted.
 
-Files that contain Midnight's logo (the complete list, checked 2026-11-12):
+Files that contain Midnight's logo (the complete list, checked 2026-12-23):
 
 - public/brand/midnight/Midnight-RGB_Symbol-White.svg
   (the official Midnight Logo Pack file 02_Symbol/Midnight-RGB_Symbol-White.svg,
@@ -25,6 +26,10 @@ Files that contain Midnight's logo (the complete list, checked 2026-11-12):
 - docs/the-hall-deck.pdf (its screenshots of the site show the Midnight
   symbol, e.g. on the shield above the door on page 1). The deck's own words
   and layout are Apache-2.0; the screenshots of the site in it are not.
+- public/front/clips/night-flow.mp4 and public/front/img/screen-night-flow.webp
+  (Night Flow, another Halfhand game: Midnight's logo is on its signs)
+- public/front/clips/night-watch.mp4 (Night Watch, another Halfhand game: the
+  Midnight symbol is on top of the vault beside the board)
 
 Everywhere else the logo shows on the site, it is drawn at run time from the
 two SVG files above: the Sealed Hand card backs (the "midnight" card back, set
@@ -37,17 +42,52 @@ the mark it shows is not. Any screenshot or recording of the site that shows
 those card backs, marks, footers or buttons shows Midnight's logo and is
 excluded in the same way.
 
-No other file in this repository contains Midnight's logo. Every image was
-checked: the other card back (public/art/cards.png, public/art/back-mini.png)
+No other file in this repository contains Midnight's logo. Every image and clip
+was checked: the other card back (public/art/cards.png, public/art/back-mini.png)
 is the Hall's own wax-seal hand, and the art in public/art and art-source has
 no Midnight mark painted in.
 
+EXCLUDED FROM THE APACHE LICENSE: PICTURES OF BEO'S OTHER GAMES
+
+The landing page (public/index.html) shows Beo's other games. Their pictures and
+clips are here so the page works, and are Copyright 2026 Beo Halfhand, all
+rights reserved. They are not licensed under Apache-2.0:
+
+- public/front/img: every file with voss, night-watch, night-flow, shieldwall or
+  city-book in its name, and city-map.webp (a screenshot of the City Book's map
+  of Midnight City; the city and its place names belong to Midnight City)
+- public/front/clips: voss.mp4, night-watch.mp4, night-flow.mp4, shieldwall.mp4
+- public/cards/front.jpg (a strip of pictures from every game)
+
 OTHER THINGS NOT COVERED
 
-- The fonts (Alegreya, Alegreya SC, Cinzel) are loaded from Google Fonts at
-  run time under the SIL Open Font License; they are not in this repo.
+- Two fonts are in this repo under the SIL Open Font License 1.1, not Apache-2.0.
+  The license text is in public/front/fonts/OFL.txt.
+  public/front/fonts/archivo.woff2: Archivo, Copyright 2020 The Archivo Project
+  Authors (https://github.com/Omnibus-Type/Archivo)
+  public/front/fonts/atkinson.woff2: Atkinson Hyperlegible Next, Copyright
+  2020-2024 The Atkinson Hyperlegible Next Project Authors
+  (https://github.com/googlefonts/atkinson-hyperlegible-next)
+- The fonts of the Hall's own pages (Alegreya, Alegreya SC, Cinzel) are loaded
+  from Google Fonts at run time under the SIL Open Font License; they are not in
+  this repo.
+- The six sound loops in public/front/sound are recordings from freesound.org,
+  shared there under CC0 1.0 (public domain), trimmed to a loop and set to one
+  level:
+  voss.mp3: "wind drone howl tunnel stairwell" by kyles
+    https://freesound.org/people/kyles/sounds/454356/
+  hall.mp3: "below deck mess hall" by kyles
+    https://freesound.org/people/kyles/sounds/450242/
+  night-watch.mp3: "bowed cymbal drone" by ceich93
+    https://freesound.org/people/ceich93/sounds/266414/
+  night-flow.mp3: "underground ventilation hum" by jamesdrake89
+    https://freesound.org/people/jamesdrake89/sounds/671456/
+  shieldwall.mp3: "Mainz Cathedral western crypt" by blaukreuz
+    https://freesound.org/people/blaukreuz/sounds/131107/
+  city-book.mp3: "small cellar room tone" by Yuval
+    https://freesound.org/people/Yuval/sounds/185722/
 - "Midnight Radio by TomJon & dvnc" is credited on the site when a stream is
-  configured. The stream is theirs, played from their address; no audio is in
+  configured. The stream is theirs, played from their address; none of it is in
   this repo.
 - The Midnight SDK packages (@midnight-ntwrk/*) are dependencies installed from
   npm under their own licenses; none of their code is copied into this repo.

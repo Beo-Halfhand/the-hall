@@ -40,7 +40,7 @@ async function open(game, mode, options = DESKTOP) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   await page.goto(`${BASE}/${game === 'dice' ? 'dice' : 'table'}?id=${id}`);
-  await page.fill('#join-name', 'Paulo');
+  await page.fill('#join-name', 'Marlo');
   await page.click('#join-form button[type="submit"]');
   await page.waitForSelector('#deal-now');
   return { context, page, id };
@@ -70,7 +70,7 @@ test('Sealed Hand, lock first: Shuffle & deal, the cards fly face down, the lock
   assert.match(await page.textContent('#log'), /Locked on Midnight ✓ block \d+/);
   assert.ok(await page.$('#log a.anchor-link'), 'the line links the explorer');
   assert.match(await page.textContent('#anchor-mode'), /lock first/);
-  // the round's name in the top banner (The owner, 11-08): table, round, the seal short, Copy and Receipt
+  // the round's name in the top banner (Beo, 11-08): table, round, the seal short, Copy and Receipt
   assert.match(await page.textContent('header.hud + #round-id'), /Table \d+ · Round 1 · seal [0-9a-f]{6}…[0-9a-f]{6}/);
   assert.ok(await page.$('#round-id .copy-btn'), 'the seal is copyable');
   assert.ok(await page.$('#round-id #round-receipt'), 'and the receipt is one tap away');

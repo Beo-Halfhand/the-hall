@@ -58,7 +58,7 @@ function paintActions() {
 
 function paintWallets() {
   const list = listWallets(window.midnight);
-  if (!list.length) { $('wallets').replaceChildren(); $('wallet-status').textContent = 'No Midnight wallet on this page. Install 1AM (the tested wallet), set it to Preprod, and reload. Lace is not yet working here.'; return; }
+  if (!list.length) { $('wallets').replaceChildren(); $('wallet-status').textContent = 'No Midnight wallet on this page. Install 1AM (the tested wallet), set it to Preprod, and reload. Lace 2.5.1 can’t register tDUST on Preprod since the ledger 9 upgrade (a Lace bug). Use 1AM for now.'; return; }
   $('wallets').replaceChildren(...list.map((w) => {
     const b = document.createElement('button');
     b.type = 'button';

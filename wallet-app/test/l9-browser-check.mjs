@@ -5,7 +5,6 @@
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
@@ -18,7 +17,7 @@ const { loadEndpoints } = await import(join(L9, 'scripts', 'endpoints.mjs'));
 const say = (m) => console.log(redact(m));
 const EP = loadEndpoints();
 if (EP.missing.length) throw new Error(`endpoints missing: ${EP.missing.join(', ')}`);
-const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' chrome-extension: moz-extension:; worker-src 'self' blob: chrome-extension: moz-extension:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https: chrome-extension: moz-extension:; connect-src 'self' https: wss: http://localhost:6300; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' chrome-extension: moz-extension:; worker-src 'self' blob: chrome-extension: moz-extension:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https: chrome-extension: moz-extension:; connect-src 'self' https: wss: http://localhost:6300 http://127.0.0.1:6300; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.html': 'text/html' };
 const cageAddress = JSON.parse(readFileSync(join(L9, 'deployment.cage4.json'), 'utf8')).address;
 const diceAddress = JSON.parse(readFileSync(join(process.env.WORKSPACE ?? '..', 'sealed-cage-dice-proof', 'deployment.dice.json'), 'utf8')).address;
@@ -56,19 +55,35 @@ try {
   page.on('response', (r) => { if (r.status() === 404) { const path = new URL(r.url()).pathname; if (!/favicon|contract-manifest\.json$/.test(path)) problems.push(`404 ${path}`); else say(`expected 404: ${path}`); } });
   await page.goto(`${BASE}/check.html`);
   await page.waitForFunction(() => window.__ready === true);
+  if (process.env.CHECK_PROVE !== '0') await page.evaluate(() => { window.__prove = true; });
   const out = await page.evaluate(async ({ cageAddress, diceAddress, http, ws, walletAddress }) => {
     const api = {
       getShieldedAddresses: async () => ({ shieldedAddress: 'x', shieldedCoinPublicKey: '00'.repeat(32), shieldedEncryptionPublicKey: '00'.repeat(32) }),
       balanceUnsealedTransaction: async () => { throw new Error('stub-stop: nothing is sent from this check'); },
       submitTransaction: async () => { throw new Error('stub-stop: submit refused'); },
+      // No getProvingProvider, as Lace without it (11-12): the bundle proves over HTTP on the proof server named here.
+      getConfiguration: async () => ({ networkId: 'preprod', proverServerUri: 'http://localhost:6300' }),
     };
+    const traced = [];
     const r = {};
     const cage = await import('/wallet-app/cage.js');
-    const s = await cage.openCage({ api, address: cageAddress, indexerHttp: http, indexerWs: ws, walletAddress, zkBase: `${location.origin}/wallet-app/zk`, walletName: 'Lace' });
+    const s = await cage.openCage({ api, address: cageAddress, indexerHttp: http, indexerWs: ws, walletAddress, zkBase: `${location.origin}/wallet-app/zk`, walletName: 'Lace', trace: (l) => traced.push(l) });
     const sk = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
     const v = await s.read(sk);
     r.cage = { escape: String(v.escapeSecs), cap: String(v.roundCap), maxGrant: String(v.maxGrant), judge: v.judge.slice(0, 12), balance: String(v.balance) };
     r.found = (await s.findByAddress()).map((f) => ({ id: f.id.slice(0, 12), balance: String(f.balance) }));
+    // A real proof from this page, under the wallet CSP, on the local proof server: a 1 tNIGHT deposit for a fresh key, proved, then the
+    // pretend wallet refuses to balance it, so nothing is sent (CHECK_PROVE=0 skips).
+    if (window.__prove) {
+      const said = [];
+      const t0 = Date.now();
+      try {
+        await s.probeNoDust('deposit', sk, [s.payoutOf(), 1_000_000n, new Uint8Array(32), 0n, 0n], (x) => said.push(x));
+        r.prove = { ok: false, why: 'the pretend wallet balanced it?' };
+      } catch (e) {
+        r.prove = { ok: /stub-stop/.test(String(e?.message ?? e)), why: String(e?.message ?? e).slice(0, 300), secs: Math.round((Date.now() - t0) / 1000), said, traced: traced.filter((l) => /prov/.test(l)) };
+      }
+    }
     const dice = await import('/wallet-app/dice-proof.js');
     const d = await dice.openDiceProof({ api, address: diceAddress, indexerHttp: http, indexerWs: ws, zkBase: `${location.origin}/wallet-app/zk-dice`, walletName: 'Lace' });
     r.diceRoundMissing = (await d.readRound(999999, 1, [0, 1])) === null;
@@ -77,7 +92,8 @@ try {
   say(`cage4 read in Chrome: ${JSON.stringify(out.cage)}`);
   say(`ids paying out to wallet a: ${JSON.stringify(out.found)}`);
   say(`dice-proof read in Chrome: an unplayed round reads as none: ${out.diceRoundMissing}`);
-  ok = out.cage.escape === '1800' && out.cage.maxGrant === '2592000' && out.found.length > 0 && out.diceRoundMissing === true;
+  if (out.prove) say(`HTTP proving in Chrome (no getProvingProvider): ${out.prove.ok ? 'proved' : 'FAILED'} in ${out.prove.secs} s · ${out.prove.why} · ${JSON.stringify(out.prove.said)} · ${JSON.stringify(out.prove.traced)}`);
+  ok = out.cage.escape === '1800' && out.cage.maxGrant === '2592000' && out.found.length > 0 && out.diceRoundMissing === true && (!out.prove || out.prove.ok);
 } catch (e) { problems.push(redact(e?.message ?? e).slice(0, 600)); }
 await browser.close();
 server.close();

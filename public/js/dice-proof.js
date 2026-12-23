@@ -22,7 +22,7 @@ async function clientFor(p) {
   if (st.client) return st.client;
   if (!cage.state.api || !cage.state.indexer) throw new Error('Connect your wallet first: see the window.');
   const code = await import('/wallet-app/dice-proof.js');
-  st.client = await code.openDiceProof({ api: cage.state.api, address: p.address, indexerHttp: cage.state.indexer.http, indexerWs: cage.state.indexer.ws, zkBase: `${location.origin}/wallet-app/zk-dice`, walletName: cage.walletName() });
+  st.client = await code.openDiceProof({ api: cage.state.api, address: p.address, indexerHttp: cage.state.indexer.http, indexerWs: cage.state.indexer.ws, zkBase: `${location.origin}/wallet-app/zk-dice`, walletName: cage.walletName(), trace: cage.trace });
   return st.client;
 }
 const cupOf = (p, seat) => ({ table: BigInt(p.table), round: BigInt(p.round), seat: BigInt(seat) });

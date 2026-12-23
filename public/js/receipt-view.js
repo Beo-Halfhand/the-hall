@@ -101,6 +101,9 @@ function anchorBox(r) {
 /** Cup & Claim: the round, each cup, the chips, the chain, the fingerprint, the checks, what it proves. */
 function diceBoxes(r, opts, state) {
   const play = r.kind === 'play';
+  // A proof table (r.dice): every answer the chain checked carries attested 'compact-proof'. The player's own proof has no proofHash
+  // on the receipt (their wallet sent it), so the hash can't be the test.
+  const allProven = !!r.dice && (r.reveals ?? []).length > 0 && r.reveals.every((c) => c.attested === 'compact-proof' || c.mode === 'silent');
   const boxes = [];
   if (r.claim || r.result) {
     const lines = [];
@@ -114,7 +117,7 @@ function diceBoxes(r, opts, state) {
   if (r.reveals?.length) {
     boxes.push(h('section', { class: 'rc-box' }, h('h2', { text: 'Each cup' }), h('table', { class: 'rc-table', id: 'rc-cups' },
       h('tr', {}, ['Seat', 'Answer', 'Dice', 'Count'].map((x) => h('th', { text: x }))),
-      r.reveals.map((c) => row(c.name, c.mode === 'show' ? 'showed' : c.folded ? 'folded, cup shut' : 'cup shut', c.dice ? c.dice.join(' ') : 'not shown', c.count)))));
+      r.reveals.map((c) => row(c.name, c.mode === 'show' ? 'showed' : `${c.folded ? 'folded, cup shut' : 'cup shut'}${c.attested === 'compact-proof' ? ', the chain checked it' : ''}`, c.dice ? c.dice.join(' ') : 'not shown', c.count)))));
   }
   if (r.chips?.length) boxes.push(chipsBox(r, play));
   if (!play) boxes.push(chainBox(r));
@@ -126,10 +129,11 @@ function diceBoxes(r, opts, state) {
   boxes.push(checkSection(r, state));
   boxes.push(h('section', { class: 'rc-box' }, h('h2', { text: 'What this does and doesn’t prove' }),
     play
-      ? h('p', { class: 'rc-line', text: 'This was played for play chips: no money moved on chain, so there is no settle transaction. What the record gives you is the dice: sealed before the deal, opened after, and every shown cup recomputable.' })
+      ? h('p', { class: 'rc-line', text: 'This was played for play chips: no money moved on chain, so there is no settle transaction. What the record gives you is the dice: sealed before the deal, with every shown cup recomputable. A shut cup’s count is the house’s word.' })
       : h('p', { class: 'rc-line', text: 'The chain holds the money: the settle transaction moved these balances, and it can be found from the table and round number alone.' }),
-    r.dice ? h('p', { class: 'rc-line', text: (r.reveals ?? []).length && (r.reveals ?? []).every((c) => c.proofHash || c.mode === 'silent') ? 'The dice were sealed on chain before the house opened its seed, and every answer was proven on chain. The money is still settled by the judge: compare it with the chain’s answer.' : 'The dice were sealed on chain before the house opened its seed. The checks above say which answers the chain checked, and which are only the house’s word. The money is still settled by the judge.' }) : null,
-    h('p', { class: 'rc-line', text: `The dice are the server’s word. It vouches for every shut cup’s count, and it dealt the seeds. The seal stops it changing the house secret after the deal${r.anchor?.ok ? `, and the fingerprint itself was locked on Midnight in block ${r.anchor.block}, before the round was revealed: check the lines above.` : ', but the fingerprint itself is on this server, not on chain.'}` }),
+    r.dice ? h('p', { class: 'rc-line', text: allProven ? 'The dice were sealed on chain before the house opened its seed, and the chain checked every answer: each shut cup’s count and each shown cup’s dice. No count here is the house’s word. The money is still settled by the judge: compare it with the chain’s answer.' : 'The dice were sealed on chain before the house opened its seed. The checks above say which answers the chain checked, and which are only the house’s word. The money is still settled by the judge.' }) : null,
+    r.dice ? h('p', { class: 'rc-line rc-note' }, 'Dice proof contract: ', h('span', { class: 'rc-hash', id: 'rc-dice-contract', text: r.dice.contract ?? 'not recorded' })) : null,
+    r.dice ? null : h('p', { class: 'rc-line', text: `The dice are the server’s word. It vouches for every shut cup’s count, and it dealt the seeds. The seal stops it changing the house secret after the deal${r.anchor?.ok ? `, and the fingerprint itself was locked on Midnight in block ${r.anchor.block}, before the round was revealed: check the lines above.` : ', but the fingerprint itself is on this server, not on chain.'}` }),
     jsonLine(r, opts)));
   return boxes;
 }
@@ -186,5 +190,5 @@ function handBoxes(r, opts, state) {
  * (a settle transaction landing) keeps its check results. `opts.jsonHref` is where the JSON is.
  */
 export function receiptBoxes(r, opts, state = {}) {
-  return r.game === 'sealed-hand' ? handBoxes(r, opts, state) : diceBoxes(r, opts, state);
+  return (r.game === 'sealed-hand' ? handBoxes(r, opts, state) : diceBoxes(r, opts, state)).filter(Boolean); // a box with nothing to say is null, not the text "null"
 }

@@ -46,7 +46,7 @@ async function pageAtTable(id, token) {
   const page = await context.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   return { context, page };
 }
 
@@ -57,10 +57,10 @@ test('a seated phone: the round number and fingerprint from the deal, honest wor
   assert.equal(await page.textContent('#receipt-number'), `Table ${table} · Round 41`);
   assert.match(await page.textContent('#receipt-fingerprint'), /^[0-9a-f]{16}…$/);
   assert.match(await page.textContent('#result-chain'), /sealed before the deal/);
-  assert.equal(await page.$('#check-round'), null, 'Check this round waits for the round to end: it opens the receipt in a window over the table (The owner, 11-07)');
-  assert.match(await page.textContent('#purse-bar'), /^Your stack 35 · In the cage 35 tNIGHT$/, 'the cage as it stands: what waits behind the seat plus the live stack, not the figure from the last settle (The owner, 11-07)');
+  assert.equal(await page.$('#check-round'), null, 'Check this round waits for the round to end: it opens the receipt in a window over the table (Beo, 11-07)');
+  assert.match(await page.textContent('#purse-bar'), /^Your stack 35 · In the cage 35 tNIGHT$/, 'the cage as it stands: what waits behind the seat plus the live stack, not the figure from the last settle (Beo, 11-07)');
   const dieBg = await page.$eval('.die', (el) => getComputedStyle(el).backgroundImage);
-  assert.match(dieBg, /\/art\/dice\/dice\.svg/, 'a die is the sharp, bright face strip the owner preferred (11-06), not the pixel-art one');
+  assert.match(dieBg, /\/art\/dice\/dice\.svg/, 'a die is the sharp, bright face strip Beo preferred (11-06), not the pixel-art one');
   assert.equal(await page.$eval('.die', (el) => getComputedStyle(el).imageRendering), 'auto', 'drawn smooth, as a vector');
   await shot(page, 'tnight-dice-open');
 
@@ -99,7 +99,7 @@ test('a seated phone: the round number and fingerprint from the deal, honest wor
   const r = await stranger.newPage();
   const errors = [];
   r.on('pageerror', (e) => errors.push(e.message));
-  await r.goto(`${BASE}/receipt/${table}-41`);
+  await r.goto(`${BASE}/hall/receipt/${table}-41`);
   await r.waitForSelector('#check-now');
   assert.equal(await r.textContent('#title'), `Table ${table} · Round 41`);
   assert.match(await r.textContent('#rc-claim'), /bid at least/);
@@ -115,6 +115,9 @@ test('a seated phone: the round number and fingerprint from the deal, honest wor
   assert.ok(results.some(([kind, text]) => kind === 'pass' && /fingerprint recomputes/.test(text)));
   assert.ok(results.some(([kind, text]) => kind === 'pass' && /matches the seal/.test(text)));
   assert.ok(results.some(([kind, text]) => kind === 'word' && /house’s word/.test(text)), 'a shut cup is called what it is');
+  const body = await r.evaluate(() => document.body.innerText);
+  assert.doesNotMatch(body, /^null$/m, 'no stray "null" where a box had nothing to say');
+  assert.match(body, /The dice are the server’s word/, 'a table without the dice proof still says whose word the counts are');
   assert.ok(await r.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no side scroll');
   await shot(r, 'tnight-receipt', true);
   assert.deepEqual(errors, []);
@@ -126,7 +129,7 @@ test('the Hall offers both ways in at the dice sign, and Play for tNIGHT lands o
   await judge('house', warm.id, { cageId: H, atRiskStar: star(60), balanceStar: star(60), epoch: 1 });
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.waitForSelector('[data-game="cup-and-claim"]');
   await page.waitForFunction(() => document.querySelector('[data-game="cup-and-claim"]') && document.querySelector('#menu'));
   await page.dispatchEvent('[data-game="cup-and-claim"]', 'click');
@@ -148,7 +151,7 @@ test('a tNIGHT table being seated says what the judge is doing, with a count-up,
   const page = await context.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
-  await page.goto(`${BASE}/dice?id=${t.id}&watch=1`);
+  await page.goto(`${BASE}/hall/dice?id=${t.id}&watch=1`);
   await page.waitForSelector('#seating:not([hidden])');
   assert.equal(await page.textContent('#phase'), 'Seating the table');
   assert.match(await page.textContent('#seating'), /house float on chain.*about 2 minutes/);
@@ -161,4 +164,44 @@ test('a tNIGHT table being seated says what the judge is doing, with a count-up,
   assert.match(await page.textContent('#phase'), /Round \d+ · Bidding/);
   assert.deepEqual(page.errors, []);
   await context.close();
+});
+
+// A proof table's receipt (11-11): every answer was checked on chain, so the page must not say any count is the server's word.
+// The player's own proof carries no proofHash (their wallet sent it), so the wording follows each seat's attested, not the hash.
+test('a dice proof receipt says the chain checked every answer, names the contract, and never calls a count the server’s word', async () => {
+  const r0 = { number: '9-1', label: 'Table 9 · Round 1', table: 9, round: 1, game: 'cup-and-claim', status: 'settled',
+    cage: { address: 'd'.repeat(64), network: 'preprod' },
+    fingerprint: { hash: 'f'.repeat(64), postedAt: 1794456226319 }, opened: { houseSeed: 'a'.repeat(64), at: 1794456357564 },
+    dice: { contract: 'c'.repeat(64), salt: 'b'.repeat(64), tx: { finish: '1'.repeat(64) }, why: 'counted' },
+    claim: { seat: 2, name: 'Brannock', count: 3, face: 3 }, call: { seat: 0, name: 'proof-b' },
+    result: { kind: 'call', total: 3, held: true, pot: 37, winner: { name: 'Brannock' }, awards: [] },
+    reveals: [
+      { seat: 0, name: 'proof-b', mode: 'prove', folded: false, count: 1, attested: 'compact-proof' },
+      { seat: 1, name: 'Tally', mode: 'prove', folded: false, count: 0, attested: 'compact-proof', proofHash: '2'.repeat(64) },
+      { seat: 2, name: 'Brannock', mode: 'show', folded: false, count: 2, dice: [3, 3, 5, 6, 2], attested: 'compact-proof', proofHash: '3'.repeat(64) },
+    ],
+    attested: [], proven: [{ seat: 0, hash: null }, { seat: 1, hash: '2'.repeat(64) }, { seat: 2, hash: '3'.repeat(64) }],
+    chips: [{ kind: 'agent', name: 'proof-b', delta: -5 }, { kind: 'house', delta: 5 }],
+    settle: { hash: '4'.repeat(64), block: 3385367, status: 'SucceedEntirely', chainRound: 1 } };
+  const page = await (await browser.newContext(PHONE)).newPage();
+  await page.goto(`${BASE}/hall/terms`);
+  const text = async (r) => page.evaluate(async (r) => {
+    const { receiptBoxes } = await import('/js/receipt-view.js');
+    const box = document.createElement('div');
+    box.replaceChildren(...receiptBoxes(r, { jsonHref: '/receipt/9-1.json' }));
+    return { all: box.innerText || box.textContent, nulls: [...box.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent), cups: [...box.querySelectorAll('#rc-cups td')].map((td) => td.textContent) };
+  }, r);
+  const proof = await text(r0);
+  assert.deepEqual(proof.nulls, [], 'no stray text such as "null" between the boxes');
+  assert.match(proof.all, /the chain checked every answer/);
+  assert.match(proof.all, /No count here is the house’s word/);
+  assert.doesNotMatch(proof.all, /server’s word|vouches/);
+  assert.match(proof.all, new RegExp(`Dice proof contract: ${'c'.repeat(64)}`));
+  assert.deepEqual(proof.cups.filter((c) => /cup shut/.test(c)), ['cup shut, the chain checked it', 'cup shut, the chain checked it'], 'the player\'s own shut cup too, with no proofHash');
+  // One seat on the house's word: the page says the checks tell which, and still never claims every answer was checked.
+  const mixed = await text({ ...r0, reveals: r0.reveals.map((c, i) => (i === 1 ? { ...c, attested: 'house-attested', proofHash: undefined } : c)), attested: [1] });
+  assert.match(mixed.all, /which are only the house’s word/);
+  assert.doesNotMatch(mixed.all, /the chain checked every answer/);
+  assert.equal(mixed.cups.filter((c) => c === 'cup shut').length, 1);
+  await page.context().close();
 });

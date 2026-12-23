@@ -1,4 +1,4 @@
-// Cup & Claim's table art, round 3 (The owner, 11-06): the room as he made it, the official symbol laid on the tapestry whole or
+// Cup & Claim's table art, round 3 (Beo, 11-06): the room as he made it, the official symbol laid on the tapestry whole or
 // not at all, and his two Grok cups cut out of their black backgrounds.
 
 import test from 'node:test';
@@ -25,15 +25,15 @@ const webpHasAlpha = (file) => {
   return b.toString('ascii', 12, 16) === 'VP8X' && (b[20] & 0x10) !== 0;
 };
 
-test('the cups: The owner\'s two Grok cups, kept as he made them, cut out with transparency for the table', () => {
+test('the cups: Beo\'s two Grok cups, kept as he made them, cut out with transparency for the table', () => {
   for (const [src, original] of [['art-source/cups/2026-11-06-dice-cup-down-grok-A.png', 'down'], ['art-source/cups/2026-11-06-dice-cup-upright-grok.png', 'up']]) {
-    assert.ok(readFileSync(src).length > 500_000, `${original}: The owner's original is kept`);
+    assert.ok(readFileSync(src).length > 500_000, `${original}: Beo's original is kept`);
     assert.ok(webpHasAlpha(`public/art/dice/cup-${original}.webp`), `cup-${original}.webp has an alpha channel`);
     assert.ok(webpHasAlpha(`public/art/dice/cup-${original}-s.webp`), `cup-${original}-s.webp (the small sharpened copy, round 3) has an alpha channel`);
   }
 });
 
-test('the room: The owner\'s picture re-encoded, the symbol no longer baked into it; the symbol is the brand file', () => {
+test('the room: Beo\'s picture re-encoded, the symbol no longer baked into it; the symbol is the brand file', () => {
   assert.ok(!webpHasAlpha('public/art/dice/table-room-1152.webp'));
   const svg = readFileSync('public/brand/midnight/Midnight-RGB_Symbol-White.svg', 'utf8');
   assert.match(svg, /^<svg|<\?xml/);

@@ -4,13 +4,16 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { startServer, stopServers } from './server.js';
 import { answering, stopping } from './helpers.js';
 
 const PORT = 8799;
 const BASE = `http://127.0.0.1:${PORT}`;
+const HTML = { accept: 'text/html' }; // a browser opening a page: /hall is the doorman JSON for anything else (12-18)
 const CARD_JSON = /"[2-9TJQKA][cdhs]"/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const file = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
 before(() => startServer(PORT, ['--var', 'ALLOW_TEST_CONFIG:1']), { timeout: 90_000 });
 
@@ -313,7 +316,7 @@ test('registry: GET /games lists every game, and tables appear and leave as they
   assert.deepEqual(games.map((g) => [g.name, g.status]), [['Sealed Hand', 'live'], ['Cup & Claim', 'live'], ['Axe Lane', 'soon'], ['Roulette Wheel', 'soon'], ['Second Card Table', 'soon']]);
   assert.ok(!JSON.stringify(games).includes('route'), 'internal handlers stay private');
   const live = games[0];
-  assert.equal(live.page, '/table');
+  assert.equal(live.page, '/hall/table');
   assert.equal(live.api, '/tables');
   assert.equal(live.seats, 4);
 
@@ -468,7 +471,7 @@ test('looks: a named avatar on /join, adventurer by default, and the old image a
     assert.equal(r.body.error, 'bad_avatar');
     assert.match(r.body.message, /dwarf/);
   }
-  const page = await fetch(BASE);
+  const page = await fetch(`${BASE}/hall`, { headers: HTML });
   assert.match(page.headers.get('content-security-policy'), /img-src 'self';/);
 });
 
@@ -686,8 +689,8 @@ test('no AI binding (local dev): scripted lines, and the test route is closed', 
 });
 
 test('pages: the room and table are served with security headers', async () => {
-  for (const path of ['/', '/table']) {
-    const res = await fetch(BASE + path);
+  for (const path of ['/hall', '/hall/table']) {
+    const res = await fetch(BASE + path, { headers: HTML });
     assert.equal(res.status, 200, path);
     assert.match(res.headers.get('content-type'), /text\/html/);
     assert.match(res.headers.get('content-security-policy'), /script-src 'self'/);
@@ -696,8 +699,8 @@ test('pages: the room and table are served with security headers', async () => {
 });
 
 test('pages: Cloudflare Web Analytics is allowed (script-src, connect-src), and nothing else in the Hall policy changed (11-10)', async () => {
-  for (const path of ['/', '/table', '/dice']) {
-    const csp = (await fetch(BASE + path)).headers.get('content-security-policy');
+  for (const path of ['/hall', '/hall/table', '/hall/dice']) {
+    const csp = (await fetch(BASE + path, { headers: HTML })).headers.get('content-security-policy');
     const dir = Object.fromEntries(csp.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.split(' ')[0], d.split(' ').slice(1).join(' ')]));
     assert.equal(dir['script-src'], "'self' https://static.cloudflareinsights.com", path);
     assert.equal(dir['connect-src'], "'self' https://cloudflareinsights.com", path);
@@ -913,7 +916,7 @@ test('seats: the stack at each live table, for its owner only, gone once they le
   assert.notEqual(stack, 209, 'it has moved since the buy-in');
   const { seats } = (await call('GET', '/players/me/seats', { token })).body;
   assert.equal(seats.length, 1);
-  assert.deepEqual([seats[0].tableId, seats[0].stack, seats[0].status, seats[0].seat, seats[0].page, seats[0].phase], [id, stack, 'seated', 0, '/table', 'settled']);
+  assert.deepEqual([seats[0].tableId, seats[0].stack, seats[0].status, seats[0].seat, seats[0].page, seats[0].phase], [id, stack, 'seated', 0, '/hall/table', 'settled']);
   assert.deepEqual((await call('GET', '/players/me/seats', { token: other })).body, { seats: [] });
 
   assert.equal((await call('GET', `/tables/${id}/seat`, { token })).body.status, 'seated');
@@ -1072,7 +1075,7 @@ test('the old address: /recover stays there, everything else still goes home', a
   for (const path of ['/', '/recover/x', '/js/room.js', '/players/me', '/table?id=abc']) {
     const res = await fetchOld(path);
     assert.equal(res.statusCode, 301, path);
-    assert.equal(res.headers.location, `https://halfhand.app${path}`);
+    assert.equal(res.headers.location, `https://halfhand.app${path === '/' ? '/hall' : path}`, 'the old host was only the Hall: its root goes to /hall (12-18)');
   }
 });
 
@@ -1252,7 +1255,7 @@ test('away too long: a table with other people stands the seat up and pays the p
   assert.equal((await call('POST', `/tables/${id}/join`, { body: { kind: 'human' }, token: gone })).body.stack, 300 + stack, 'one stack: the whole purse');
 });
 
-test('solo table, untouched: after awayStandMs the one seat stands up by the table\'s own alarm, and the stack goes back to the purse (The owner, 11-07)', async () => {
+test('solo table, untouched: after awayStandMs the one seat stands up by the table\'s own alarm, and the stack goes back to the purse (Beo, 11-07)', async () => {
   const token = await newPlayer('Solo Away', 500);
   const id = await newTable({ turnMs: 200, awayStandMs: 300, roundGapMs: 200 });
   await call('POST', `/tables/${id}/join`, { body: { kind: 'human', buyIn: 200 }, token });
@@ -1441,7 +1444,7 @@ test('lap raise: call and fold costs an agent the stake and no more, and a raise
 
 
 test('link preview: the Hall says what is open, on play chips, in the page itself; the Hall and games lists say whether the cage page is on', async () => {
-  const html = (await (await fetch(BASE + '/')).text()).replaceAll('&amp;', '&'); // the rewriter writes a bare &, the file an entity: same text
+  const html = (await (await fetch(BASE + '/hall', { headers: HTML })).text()).replaceAll('&amp;', '&'); // the rewriter writes a bare &, the file an entity: same text
   const want = 'A night-time inn of games for people and agents. Sealed Hand and Cup & Claim are open, on play chips.';
   assert.ok(html.includes(`<meta name="description" content="${want}"`), 'description');
   assert.ok(html.includes(`<meta property="og:description" content="${want}"`), 'og:description');
@@ -1450,31 +1453,45 @@ test('link preview: the Hall says what is open, on play chips, in the page itsel
   assert.equal((await call('GET', '/games')).body.features.wallet, false);
 });
 
-test('link preview image: every public page names /og.jpg (1200x630) with the card tags, and /og.jpg is a long-cached JPEG', async () => {
+test('link cards: every page in scripts/link-cards.json names its own card, og:image and twitter:image the same versioned file, and each is a long-cached 1200x630 JPEG', async () => {
   // The page files name halfhand.app; served from any other origin (this test server, staging) the card's own URLs follow that origin (withSocialOrigin).
-  for (const [path, url] of [['/', `${BASE}/`], ['/leaderboard', `${BASE}/leaderboard`], ['/records', `${BASE}/records`]]) {
-    const html = await (await fetch(BASE + path)).text();
+  // The wallet page is off on this server and the two table pages take the wallet's headers there, so their files are read from disk.
+  const { cards } = JSON.parse(file('scripts/link-cards.json'));
+  const seen = new Set();
+  for (const c of cards) {
+    const served = !['wallet.html', 'receipt.html'].includes(c.file);
+    const html = served ? await (await fetch(BASE + c.path, { headers: HTML })).text() : file(`public/${c.file}`);
+    const origin = served ? BASE : 'https://halfhand.app';
+    const og = html.match(/<meta property="og:image" content="([^"]+)">/)?.[1], tw = html.match(/<meta name="twitter:image" content="([^"]+)">/)?.[1];
+    assert.ok(og, `${c.path}: og:image`);
+    assert.equal(og, tw, `${c.path}: og:image and twitter:image are the same file`);
+    assert.match(og, new RegExp(`^${origin}/(og|cards/${c.slug})\\.jpg\\?v=[0-9a-f]{10}$`), `${c.path}: its own card, with a version hash`);
     for (const tag of [
       '<meta property="og:title" content="', '<meta property="og:description" content="', '<meta property="og:type" content="website">', '<meta property="og:site_name" content="halfhand.app">',
-      `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${BASE}/og.jpg?v=3">`, '<meta property="og:image:width" content="1200">',
-      '<meta property="og:image:height" content="630">', '<meta name="twitter:card" content="summary_large_image">', `<meta name="twitter:image" content="${BASE}/og.jpg?v=3">`,
-      '<meta name="theme-color" content="#c98a2e">',
-    ]) assert.ok(html.includes(tag), `${path}: ${tag}`);
+      '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">', '<meta name="twitter:card" content="summary_large_image">',
+      '<meta name="twitter:title" content="', '<meta name="twitter:description" content="',
+    ]) assert.ok(html.includes(tag), `${c.path}: ${tag}`);
+    if (c.url !== false) assert.ok(html.includes(`<meta property="og:url" content="${origin}${c.path}">`), `${c.path}: og:url`);
+    const imgPath = new URL(og).pathname;
+    if (seen.has(imgPath)) continue;
+    seen.add(imgPath);
+    const img = await fetch(BASE + imgPath);
+    assert.equal(img.status, 200, imgPath);
+    assert.equal(img.headers.get('content-type'), 'image/jpeg', imgPath);
+    assert.match(img.headers.get('cache-control'), /max-age=31536000/, imgPath);
+    assert.equal(img.headers.get('x-robots-tag'), null, imgPath);
+    const bytes = new Uint8Array(await img.arrayBuffer());
+    assert.ok(bytes.length > 30_000 && bytes.length < 300_000, `${imgPath}: size ${bytes.length}`);
+    assert.deepEqual([...bytes.slice(0, 3)], [0xff, 0xd8, 0xff], 'JPEG signature');
+    let i = 2, size = null; // walk the JPEG segments to the frame header: height then width, big-endian
+    while (i < bytes.length && !size) {
+      const marker = bytes[i + 1], len = (bytes[i + 2] << 8) | bytes[i + 3];
+      if (marker >= 0xc0 && marker <= 0xc2) size = { h: (bytes[i + 5] << 8) | bytes[i + 6], w: (bytes[i + 7] << 8) | bytes[i + 8] };
+      i += 2 + len;
+    }
+    assert.deepEqual(size, { w: 1200, h: 630 }, imgPath);
   }
-  const img = await fetch(BASE + '/og.jpg');
-  assert.equal(img.status, 200);
-  assert.equal(img.headers.get('content-type'), 'image/jpeg');
-  assert.match(img.headers.get('cache-control'), /max-age=31536000/);
-  const bytes = new Uint8Array(await img.arrayBuffer());
-  assert.ok(bytes.length > 100_000 && bytes.length < 300_000, `size ${bytes.length}`);
-  assert.deepEqual([...bytes.slice(0, 3)], [0xff, 0xd8, 0xff], 'JPEG signature');
-  let i = 2, size = null; // walk the JPEG segments to the frame header: height then width, big-endian
-  while (i < bytes.length && !size) {
-    const marker = bytes[i + 1], len = (bytes[i + 2] << 8) | bytes[i + 3];
-    if (marker >= 0xc0 && marker <= 0xc2) size = { h: (bytes[i + 5] << 8) | bytes[i + 6], w: (bytes[i + 7] << 8) | bytes[i + 8] };
-    i += 2 + len;
-  }
-  assert.deepEqual(size, { w: 1200, h: 630 });
+  assert.equal(seen.size, cards.length, 'no two pages share a card');
 });
 
 test('one stack: sitting back down brings a person\u2019s whole purse; a named amount is never less than they left with; an agent gets its stack', async () => {

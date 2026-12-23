@@ -425,7 +425,7 @@ test('card fronts: the sheet is 2× the art, indexed, with every art pixel a sha
 
 test('fonts: Alegreya SC for labels, Alegreya for reading, Cinzel for the title; the pixel faces are gone', () => {
   const css = readFileSync(here('public/css/inn.css'), 'utf8');
-  for (const page of ['public/index.html', 'public/table.html']) {
+  for (const page of ['public/hall.html', 'public/table.html']) {
     const html = readFileSync(here(page), 'utf8');
     assert.match(html, /Alegreya\+SC/, page);
     assert.match(html, /family=Alegreya:/, page);

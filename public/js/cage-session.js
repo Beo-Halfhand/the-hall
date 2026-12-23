@@ -9,7 +9,7 @@
 // module owns no page markup but the window.
 
 import {
-  noDustText, ACTIONS, DRAIN_TEXT, NETWORK, NIGHT_TOKEN, NO_PERMIT, PERMIT_SECS, WHOLE_CHIP, alreadyRevoked, alreadyStanding, approvalsText, blockfrostUrls, buyPlan, cashPlan, sessionLine, explainTrouble, findWallet, fmtDust, fmtNight, hexBytes, hostOf,
+  connectorCode, describeError, proverChoice, sharesPending, noDustText, ACTIONS, DRAIN_TEXT, NETWORK, NIGHT_TOKEN, NO_PERMIT, PERMIT_SECS, WHOLE_CHIP, alreadyRevoked, alreadyStanding, approvalsText, blockfrostUrls, buyPlan, cashPlan, sessionLine, explainTrouble, findWallet, fmtDust, fmtNight, hexBytes, hostOf,
   isPreprodAddress, isPreprodNetwork, isSessionLost, isWalletRestarted, listWallets, namesMainnet, noAnswerSteps, permitState, permitUntil, resultCard, roughSeconds, roughTime, scrub, seatMovedError, seatView, sentence, withinTime,
 } from './wallet-core.js';
 import { endInFlight, readInFlight, startInFlight, updateInFlight } from './in-flight.js';
@@ -36,7 +36,7 @@ const CHOICE_KEY = 'cage.wallet';
 const AUTO_KEY = 'cage.wallet.auto';
 const AUTO_WAIT_MS = 10000;
 const ANSWER_MS = 20000;
-const NO_WALLET = 'No Midnight wallet here. Install 1AM (the tested wallet) in Chrome, set it to Preprod, then refresh this page. Lace is not yet working here.';
+const NO_WALLET = 'No Midnight wallet here. Install 1AM (the tested wallet) in Chrome, set it to Preprod, then refresh this page. Lace 2.5.1 can’t register tDUST on Preprod since the ledger 9 upgrade (a Lace bug). Use 1AM for now.';
 const USES = ['getConnectionStatus', 'getConfiguration', 'getUnshieldedAddress', 'getDustAddress', 'getShieldedAddresses', 'getUnshieldedBalances', 'getDustBalance', 'getProvingProvider', 'balanceUnsealedTransaction', 'submitTransaction'];
 export const DOOR_KEY = 'cage.door';
 export const WALLET_READ_KEY = 'cage.wallet-read'; // what the wallet last said it holds: { name, night, at }. (cage.wallet is the wallet chosen)
@@ -169,14 +169,119 @@ export function watchWallets() {
   look();
 }
 
+// ---------- the step trace (11-12) ----------
+// One console line per step of connecting and of a call, so a failed try shows exactly where it stopped: wallet found, connect called,
+// authorized, network, settings, prover path, balances, the cage, and a call's build, prove, approve and send. No address, key or id:
+// wallet addresses are cut to their prefix, and secrets go through scrub(). Also kept in window.hallWalletTrace, to copy out whole.
+const TRACE_MAX = 300;
+let traceFrom = 0;
+const traceLines = [];
+const traceSafe = (text) => scrub(String(text ?? '')).replace(/\bmn_[a-z_]+1[0-9a-z]{8,}/g, (a) => `${a.slice(0, a.indexOf('1') + 1)}…`).replace(/\b[0-9a-f]{64,}\b/gi, (h) => `${h.slice(0, 6)}…`).slice(0, 400);
+export function trace(step) {
+  const secs = traceFrom ? ((Date.now() - traceFrom) / 1000).toFixed(1) : '0.0';
+  const line = `[hall wallet] +${secs}s ${traceSafe(step)}`;
+  traceLines.push(line);
+  if (traceLines.length > TRACE_MAX) traceLines.shift();
+  safe(() => console.info(line));
+}
+safe(() => { window.hallWalletTrace = traceLines; });
+
+/**
+ * The wallet's connector, with a trace line before and after every call: asked, answered (and how long), or failed with the connector's
+ * code and words (11-12: Beo's trace stopped at "authorized" because the call that failed had none). Arguments and answers are never
+ * traced: they hold addresses and transactions. Anything that isn't a function passes through untouched.
+ */
+let callSeq = 0;
+export function traced(api, name = 'wallet') {
+  if (!api || typeof api !== 'object' || api.__traced) return api;
+  return new Proxy(api, {
+    get(target, prop) {
+      if (prop === '__traced') return true;
+      const value = Reflect.get(target, prop, target);
+      if (typeof value !== 'function' || typeof prop !== 'string') return value;
+      return (...args) => {
+        const n = ++callSeq;
+        const t0 = Date.now();
+        const failed = (e) => trace(`${name}.${prop}: failed after ${Date.now() - t0} ms (#${n}; ${connectorCode(e) ?? 'no code'}: ${describeError(e, 240)})`);
+        trace(`${name}.${prop}: asked (#${n})`);
+        let out;
+        try { out = Reflect.apply(value, target, args); } catch (e) { failed(e); throw e; }
+        if (out && typeof out.then === 'function') return out.then((r) => { trace(`${name}.${prop}: answered in ${Date.now() - t0} ms (#${n})`); return r; }, (e) => { failed(e); throw e; });
+        trace(`${name}.${prop}: answered (#${n})`);
+        return out;
+      };
+    },
+  });
+}
+
+// ---------- Lace says "locked" right after it authorized (11-12) ----------
+// Lace 2.5.1 checks its background's lock before every request and answers Rejected "Wallet is locked. Please unlock the wallet first." when
+// that background counts itself locked, even while its side panel shows it unlocked. Its connect() doesn't stop on a lock: for a site it
+// has authorized it grants at once (the forceReauth it asks for is dropped on the way). No connector call can bring up Lace's unlock window,
+// so the page waits: one quiet retry after 1.5 s (a lock that was still settling), then a line that says what to do, asking again every 3 s
+// for up to 3 minutes, and carrying on by itself when Lace answers. Another wallet's click ends the wait.
+const UNLOCK_FIRST_RETRY_MS = 1500;
+const UNLOCK_POLL_MS = 3000;
+const UNLOCK_WAIT_MS = 3 * 60 * 1000;
+export const isLockedRefusal = (e) => connectorCode(e) === 'Rejected' && /locked|unlock/i.test(describeError(e));
+let wakeUnlock = () => {};
+const nap = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); wakeUnlock = () => { clearTimeout(t); resolve(); }; });
+
+async function untilUnlocked(api, wallet, attempt) {
+  const started = Date.now();
+  let tries = 0;
+  for (;;) {
+    try {
+      const status = await connectionStatus(api);
+      if (tries) trace(`unlock wait: ${wallet.name} answers again after ${((Date.now() - started) / 1000).toFixed(1)} s`);
+      if (state.unlockWait) { state.unlockWait = null; setStatus(''); }
+      return status;
+    } catch (e) {
+      if (!isLockedRefusal(e)) { state.unlockWait = null; throw e; }
+      tries += 1;
+      if (Date.now() - started > UNLOCK_WAIT_MS) { state.unlockWait = null; trace('unlock wait: still locked after 3 minutes; giving up'); throw e; }
+      if (tries === 1) trace(`unlock wait: ${wallet.name} answered Rejected "locked" right after authorizing; asking again in ${UNLOCK_FIRST_RETRY_MS / 1000} s`);
+      if (tries === 2) {
+        trace(`unlock wait: still locked; telling the person, asking every ${UNLOCK_POLL_MS / 1000} s`);
+        const explained = explainTrouble(e, { wallet: wallet.name, during: 'connect' });
+        state.connecting = false; // the picker works: another wallet ends this wait
+        state.retryOffered = false;
+        setStatus(`${explained.title}: it says it is locked. ${explained.todo}`);
+      }
+      state.unlockWait = { id: wallet.id, attempt };
+      await nap(tries === 1 ? UNLOCK_FIRST_RETRY_MS : UNLOCK_POLL_MS);
+      if (attempt !== state.attempt || state.stopped || state.unlockWait?.id !== wallet.id) {
+        trace('unlock wait: ended (another wallet was chosen, or the page stopped)');
+        if (state.unlockWait?.id === wallet.id) state.unlockWait = null;
+        throw Object.assign(new Error('unlock wait ended'), { stopped: true });
+      }
+    }
+  }
+}
+
+/**
+ * Wallets that ask a person in their own window before connect() answers (Lace, and any wallet but 1AM). Each connect() is a new access
+ * request: Lace 2.5.x re-requests access on every connect(), and a second request while the first is open is a second window (11-12,
+ * Beo's "Lace Test" profile). So for these the page keeps one request per wallet and waits on the person, however long they take.
+ * 1AM is as it was (pass #24): it answers an approved site at once, and its no-answer after 20 s is real.
+ */
+const asksInWindow = (wallet) => !wallet.is1am;
+/** From here the line under the picker says what to do if the wallet's window has gone. */
+const STILL_NOTHING_MS = 60000;
+
 function startConnect(wallet, { fresh = false } = {}) {
   // 1AM: one connect at a time (pass #24). A click while the page's own reconnect is still waiting on 1AM used to start a second one, and 1AM
   // then asked in its extension panel and in its popup. A connect still young (under ANSWER_MS) answers both. Any other wallet, or an older
   // wait, is asked again: a wallet that went silent (Lace's background stopping) must answer a fresh click.
+  // Lace and the rest (11-12): while their window is up, every click and every Try again waits on that same request. Never a second window.
   const p = state.pendingConnect;
-  if (!fresh && p && p.id === wallet.id && wallet.is1am && Date.now() - p.at < ANSWER_MS) return p.promise;
+  if (sharesPending(p, wallet, Date.now(), { fresh })) {
+    trace(`connect: ${wallet.name}'s request from ${Math.round((Date.now() - p.at) / 1000)} s ago is still open; waiting on it, not asking again`);
+    return p.promise;
+  }
   // A wallet that opens a pop-up can be blocked unless connect() runs straight from the click, so no await before it.
   let promise;
+  trace(`connect('${NETWORK}') called on ${wallet.name} (connector ${wallet.apiVersion ?? '?'}${fresh ? ', a fresh link' : ''})`);
   try { promise = Promise.resolve(wallet.api.connect(NETWORK)); } catch (e) { promise = Promise.reject(e); }
   state.pendingConnect = { id: wallet.id, promise, at: Date.now() };
   promise.catch(() => {}).finally(() => { if (state.pendingConnect?.promise === promise) state.pendingConnect = null; });
@@ -185,6 +290,9 @@ function startConnect(wallet, { fresh = false } = {}) {
 
 // A wallet that isn't answering looks the same as one waiting on a person, so the wait ends only the waiting. See acceptLate.
 const noAnswerText = (wallet) => `${wallet.name} didn’t answer — open ${wallet.name}, unlock it, and try again. If it still doesn’t answer, refresh this page.`;
+/** Lace's window is up (or behind another): the page waits for the person, and says where to look. */
+const approvalText = (wallet) => `${wallet.name} is asking you to approve. Check its window: if you can’t see it, click ${wallet.name} in your browser’s toolbar. If ${wallet.name} asks for your password next, that’s part of the same request. This page waits for you.`;
+const stillNothingText = (wallet) => `Still waiting on ${wallet.name}. If ${wallet.name} shows nothing to approve, it dropped the request: refresh this page and connect again. Try again here waits on the same request; it never opens a second window.`;
 
 // One call to any wallet method, with a time limit. Not for a call that waits on a person or a proof.
 const ask = (call) => withinTime(Promise.resolve().then(call), ANSWER_MS, `${walletName()} didn’t answer.`);
@@ -202,18 +310,25 @@ function offerRetry(wallet, message) {
 async function acceptLate(api, wallet) {
   if (state.api || state.stopped || state.pendingId !== wallet.id) return;
   const attempt = ++state.attempt; // this answer is now the attempt, so its failure is the one that gets reported
-  try { await afterConnect(api, wallet); } catch (e) { connectFailed(wallet, attempt, e); }
+  try { await afterConnect(traced(api, wallet.name), wallet, attempt); } catch (e) { connectFailed(wallet, attempt, e); }
 }
 
 function connectFailed(wallet, attempt, e) {
-  if (attempt !== state.attempt) return;
+  if (attempt !== state.attempt || e?.stopped) return;
+  trace(`connect failed (${connectorCode(e) ?? 'no code'}: ${describeError(e, 240)})`);
   failConnect();
   const text = errorText(e);
   if (retryAfterRestart(wallet, e)) return;
+  const explained = explainTrouble(e, { wallet: wallet.name, during: 'connect' });
+  const code = connectorCode(e);
   if (e?.noAnswer) offerRetry(wallet, noAnswerText(wallet));
   else if (isWalletRestarted(e)) offerRetry(wallet, restartedText(wallet.name));
-  else offerRetry(wallet, /network/i.test(text) ? `${wallet.name} refused: ${text} Set ${wallet.name} to Preprod and try again.` : /locked|unlock/i.test(text) ? `${wallet.name} is locked: unlock it and tap Sit again.` : `${wallet.name} said no: ${text}`);
-  trouble(explainTrouble(e, { wallet: wallet.name, during: 'connect' }), { retry: () => connect(wallet.id) });
+  else if (/network/i.test(text)) offerRetry(wallet, `${wallet.name} refused: ${text} Set ${wallet.name} to Preprod and try again.`);
+  else if (code && code !== 'Disconnected') offerRetry(wallet, `${explained.what} ${explained.todo}`); // the connector's own code, before any guess from its words ("blocked" is not "locked"), 11-12
+  else if (/locked|unlock/i.test(text)) offerRetry(wallet, `${wallet.name} is locked: unlock it and tap Sit again.`);
+  else offerRetry(wallet, `${wallet.name} said no: ${text}`);
+  if (explained.retry === false) { state.retryOffered = false; emit(); } // blocked in the wallet: asking again gives the same answer
+  trouble(explained, { retry: () => connect(wallet.id) });
 }
 
 const restartedText = (name) => `${name} restarted itself. Click Try again.`;
@@ -238,7 +353,7 @@ async function reacquire({ waitMs = ANSWER_MS } = {}) {
   const wallet = findWallet(window.midnight, id);
   if (!wallet) throw Object.assign(new Error(`${walletName()} has gone from this page.`), { gone: true });
   const connecting = startConnect(wallet, { fresh: true });
-  const api = await (waitMs ? withinTime(connecting, waitMs, `${wallet.name} didn’t answer.`) : connecting);
+  const api = traced(await (waitMs ? withinTime(connecting, waitMs, `${wallet.name} didn’t answer.`) : connecting), wallet.name);
   const { unshieldedAddress } = await ask(() => api.getUnshieldedAddress());
   if (state.address && unshieldedAddress !== state.address) {
     hideWaiting();
@@ -266,8 +381,20 @@ async function freshThen(retry) {
 export function connect(id) {
   const wallet = findWallet(window.midnight, id);
   if (!wallet) { setStatus('That wallet has gone from this page. Refresh and try again.'); return; }
+  if (state.unlockWait) {
+    if (state.unlockWait.id === wallet.id) { trace(`click: ${wallet.name} again during the unlock wait; asking it now`); wakeUnlock(); return; }
+    trace(`click: ${wallet.name} during ${state.wallet?.name ?? 'the other wallet'}'s unlock wait; ending that wait`);
+    state.unlockWait = null;
+    state.api = null;
+    state.wallet = null;
+    wakeUnlock(); // the waiting loop sees it now, not at its next ask
+  }
   const attempt = ++state.attempt;
+  if (!traceFrom || !state.pendingConnect) traceFrom = Date.now();
+  trace(`click: connect ${wallet.name} (connector ${wallet.apiVersion ?? '?'}, ${typeof wallet.api.connect === 'function' ? 'has connect' : 'no connect'})`);
+  const was = state.pendingConnect?.promise ?? null;
   const connecting = startConnect(wallet);
+  const reused = connecting === was;
   state.pendingId = wallet.id;
   state.autoConnecting = false;
   state.connecting = true; // from the click until the wallet answers or the wait ends
@@ -275,11 +402,35 @@ export function connect(id) {
   safe(() => localStorage.setItem(CHOICE_KEY, wallet.id));
   hideWaiting();
   state.retryOffered = false;
-  setStatus(`Waiting for ${wallet.name}… Approve in ${wallet.name} if it asks.`);
-  const timer = setTimeout(() => {
-    if (attempt === state.attempt && !state.api) connectFailed(wallet, attempt, { noAnswer: true });
-  }, ANSWER_MS);
-  connecting.finally(() => clearTimeout(timer)).then((api) => acceptLate(api, wallet)).catch((e) => connectFailed(wallet, attempt, e));
+  if (wallet.is1am) {
+    setStatus(`Waiting for ${wallet.name}… Approve in ${wallet.name} if it asks.`);
+    const timer = setTimeout(() => {
+      if (attempt === state.attempt && !state.api) connectFailed(wallet, attempt, { noAnswer: true });
+    }, ANSWER_MS);
+    connecting.finally(() => clearTimeout(timer)).then((api) => acceptLate(api, wallet)).catch((e) => connectFailed(wallet, attempt, e));
+    return;
+  }
+  // Lace and the rest (11-12): no "didn't answer" while their own window waits on the person. After 20 s the line says where to look; after
+  // a minute it says what to do if the window has gone, with Try again (the same request, never a second window).
+  setStatus(reused ? approvalText(wallet) : `Waiting for ${wallet.name}… Approve in ${wallet.name} if it asks.`);
+  const pendingAt = state.pendingConnect?.at ?? Date.now();
+  const sinceAsked = Date.now() - pendingAt;
+  const nudge = setTimeout(() => {
+    if (attempt !== state.attempt || state.api || state.stopped) return;
+    trace(`connect: no answer from ${wallet.name} after 20 s; its approval window is likely open. Waiting on the person`);
+    setStatus(approvalText(wallet));
+  }, Math.max(0, ANSWER_MS - sinceAsked));
+  const later = setTimeout(() => {
+    if (attempt !== state.attempt || state.api || state.stopped) return;
+    trace(`connect: still no answer from ${wallet.name} after ${Math.round(STILL_NOTHING_MS / 1000)} s; offering Try again (same request)`);
+    state.connecting = false; // the picker works again; a click waits on the same request
+    offerRetry(wallet, stillNothingText(wallet));
+  }, Math.max(0, STILL_NOTHING_MS - sinceAsked));
+  const settle = () => { clearTimeout(nudge); clearTimeout(later); };
+  connecting.finally(settle).then((api) => { trace(`connect: ${wallet.name} answered (authorized)`); return acceptLate(api, wallet); }).catch((e) => {
+    trace(`connect: ${wallet.name} refused (${connectorCode(e) ?? 'no code'}: ${describeError(e, 300)})`);
+    connectFailed(wallet, attempt, e);
+  });
 }
 
 export const retryConnect = () => { if (state.retryId) connect(state.retryId); };
@@ -298,14 +449,24 @@ function tryReconnect(found) {
   const attempt = ++state.attempt;
   state.pendingId = wallet.id;
   setStatus(`Reconnecting to ${wallet.name}…`);
+  traceFrom = Date.now();
+  trace(`load: reconnecting to ${wallet.name}, the wallet used last (connector ${wallet.apiVersion ?? '?'})`);
   const timer = setTimeout(() => {
     if (attempt !== state.attempt || state.api) return;
     forgetAuto();
+    if (asksInWindow(wallet)) {
+      // Lace asks again on every connect() and, when locked, for its password: its window may be up. Say so, no "didn't answer" (11-12).
+      trace(`load: no answer from ${wallet.name} after ${AUTO_WAIT_MS / 1000} s; its window may be up. Waiting on the person`);
+      state.retryId = wallet.id;
+      setStatus(`Reconnecting to ${wallet.name}… If ${wallet.name} opened a window (it asks for your password when it’s locked), approve it there. Nothing open in ${wallet.name}? Refresh this page, then click ${wallet.name}.`);
+      return;
+    }
     offerRetry(wallet, noAnswerText(wallet));
     noAnswerWindow(() => connect(wallet.id), wallet.name);
   }, AUTO_WAIT_MS);
-  startConnect(wallet).finally(() => clearTimeout(timer)).then((api) => acceptLate(api, wallet)).catch((e) => {
+  startConnect(wallet).finally(() => clearTimeout(timer)).then((api) => { trace(`load: ${wallet.name} answered`); return acceptLate(api, wallet); }).catch((e) => {
     if (attempt !== state.attempt) return;
+    trace(`load: ${wallet.name} refused (${connectorCode(e) ?? 'no code'}: ${describeError(e, 300)})`);
     failConnect();
     if (retryAfterRestart(wallet, e)) return;
     offerRetry(wallet, e?.noAnswer ? noAnswerText(wallet) : isWalletRestarted(e) ? restartedText(wallet.name) : `Couldn’t reconnect to ${wallet.name}: ${errorText(e)} Choose a wallet to connect.`);
@@ -336,19 +497,23 @@ async function connectionStatus(api) {
   return status;
 }
 
-async function afterConnect(api, wallet) {
+async function afterConnect(api, wallet, attempt = state.attempt) {
   state.api = api;
   state.wallet = wallet;
   closeNoAnswer(); // it answered after all
   check('Wallet', 'ok', `${wallet.name}${wallet.rdns ? ` (${wallet.rdns})` : ''}, connector ${wallet.apiVersion}`);
-  const status = await connectionStatus(api);
+  trace(`authorized: ${wallet.name} gave this page a connector (getProvingProvider: ${typeof api.getProvingProvider === 'function' ? 'yes' : 'no'}, getConfiguration: ${typeof api.getConfiguration === 'function' ? 'yes' : 'no'})`);
+  const status = await untilUnlocked(api, wallet, attempt);
+  trace(`connection status: ${status?.status ?? '?'}, network ${status?.networkId ?? '?'}`);
   if (status.status !== 'connected') throw new Error('it says it is not connected.');
   if (!isPreprodNetwork(status.networkId)) {
+    trace('network check: not preprod. Stopped');
     check('Network', 'bad', `${wallet.name} is on ${status.networkId}.`);
     stop(`Stopped. ${wallet.name} is on ${status.networkId}. This page works on preprod only. Switch ${wallet.name} to Preprod and refresh.`);
     return;
   }
   const { unshieldedAddress } = await ask(() => api.getUnshieldedAddress());
+  trace(`address read: ${isPreprodAddress(unshieldedAddress) ? 'a preprod address' : 'NOT a preprod address'}`);
   if (!isPreprodAddress(unshieldedAddress)) {
     check('Network', 'bad', 'That isn’t a preprod address.');
     stop(`Stopped. ${wallet.name} gave an address that isn’t on preprod. Nothing was sent.`);
@@ -369,9 +534,11 @@ async function afterConnect(api, wallet) {
   const { dustAddress } = await ask(() => api.getDustAddress()).catch(() => ({ dustAddress: '' }));
   state.dustAddress = dustAddress;
   await refreshWallet();
+  trace(`balances: tNIGHT ${state.night === null ? `unread (${state.nightText ?? ''})` : 'read'}, tDUST ${state.dust === null ? `unread (${state.dustText ?? ''})` : state.dust > 0n ? 'read, above 0' : 'read, 0'}`);
   // Each of these reports its own trouble, so that one failing doesn't hide the balances above.
   await checkServices(api);
   await loadCage();
+  trace(`ready: cage ${state.session ? 'open' : 'not open'}${state.view ? ', read' : ''}`);
 }
 
 export async function refreshWallet({ again = false } = {}) {
@@ -419,34 +586,54 @@ export async function refreshWallet({ again = false } = {}) {
 async function checkServices(api) {
   const name = walletName();
   const proves = typeof api.getProvingProvider === 'function';
-  check('Proving', proves ? 'ok' : 'bad', proves ? `${name} can prove for this page.` : `${name} can’t prove for a page, so you can read the cage but not send. Update it if you can.`);
+  if (proves) check('Proving', 'ok', `${name} can prove for this page.`);
   const config = await ask(() => api.getConfiguration()).catch((e) => {
+    trace(`settings: getConfiguration failed (${connectorCode(e) ?? 'no code'}: ${describeError(e, 200)})`);
     check('Wallet settings', 'bad', `${name} couldn’t say: ${errorText(e)}`);
     if (e?.noAnswer) noAnswerWindow(() => retrySession());
     return null;
   });
+  if (config) trace(`settings read: network ${config.networkId ?? '?'}, indexer ${config.indexerUri ? hostOf(config.indexerUri) : 'none'}, prover ${config.proverServerUri ? hostOf(config.proverServerUri) : 'none named'}`);
+  // Per wallet (11-12): a wallet without getProvingProvider (Lace) proves through the local proof server it names, or localhost:6300.
+  const choice = proverChoice(api, config, name);
+  trace(`prover path: ${choice.path}${choice.uri ? ` (${hostOf(choice.uri)})` : ''}`);
+  if (choice.path === 'http') check('Proving', 'ok', `${name} doesn’t prove for pages, so this page proves on the proof server on this computer (${hostOf(choice.uri)}${choice.named ? `, named by ${name}` : `, the default; ${name} names none`}). Your player key stays on this computer.`);
+  if (choice.path === 'refuse') check('Proving', 'bad', `${choice.why} You can read the cage, but not send.`);
   if (config) {
     if (!isPreprodNetwork(config.networkId) || namesMainnet(config.indexerUri) || namesMainnet(config.substrateNodeUri)) {
       check('Wallet settings', 'bad', 'They name another network.');
       stop(`Stopped. ${name}’s settings point at a network other than preprod. Nothing was sent.`);
       return;
     }
-    await checkProofServer(config);
-  }
+    await checkProofServer(config, choice);
+  } else if (choice.path === 'http') await checkProofServer({ proverServerUri: choice.uri }, choice);
   const wallet = config?.indexerUri ? { http: config.indexerUri, ws: config.indexerWsUri ?? config.indexerUri.replace(/^http/, 'ws'), from: `${name}’s` } : null;
   await pickIndexer({ wallet, name });
 }
 
-async function checkProofServer(config) {
-  const uri = config.proverServerUri;
+async function checkProofServer(config, choice = { path: 'wallet' }) {
+  // The page proves itself (Lace, 11-12): the proof server must be up, or the first deposit fails at the proving step.
+  const uri = choice.path === 'http' ? choice.uri : config.proverServerUri;
   const name = walletName();
   if (!uri) { check('Proof server', 'ok', `${name} chooses where to prove. A hosted prover sees your player key, so check ${name}’s settings for anything you care about.`); return; }
   if (!/localhost|127\.0\.0\.1/.test(uri)) { check('Proof server', 'bad', `${name} uses ${hostOf(uri)}. That prover would see your player key. Choose a local prover in ${name}’s settings.`); return; }
+  const base = choice.path === 'http' ? uri : 'http://localhost:6300';
   try {
-    await fetch('http://localhost:6300/health', { mode: 'no-cors', signal: AbortSignal.timeout(4000) });
+    if (choice.path === 'http') {
+      // This page will POST to it, so check it the same way (CORS, and Chrome's local network permission): read its version.
+      const res = await fetch(`${base}/version`, { signal: AbortSignal.timeout(6000) });
+      const version = res.ok ? (await res.text()).trim().slice(0, 20) : '';
+      trace(`proof server: ${hostOf(base)} answered ${res.status}${version ? `, version ${version}` : ''}`);
+      check('Proof server', res.ok ? 'ok' : 'bad', res.ok ? `Running on this computer (${hostOf(base)}${version ? `, version ${version}` : ''}). This page proves there for ${name}.` : `${hostOf(base)} answered ${res.status}. Start the proof server, then refresh.`);
+      return;
+    }
+    await fetch(`${base}/health`, { mode: 'no-cors', signal: AbortSignal.timeout(4000) });
     check('Proof server', 'ok', 'Running on this computer.');
-  } catch {
-    check('Proof server', 'bad', 'Nothing on localhost:6300, or this browser won’t let a page look. Start it with Docker if it isn’t running.');
+  } catch (e) {
+    trace(`proof server: ${hostOf(base)} unreachable (${describeError(e, 120)})`);
+    check('Proof server', 'bad', choice.path === 'http'
+      ? `Nothing answered on ${hostOf(base)}, or Chrome blocked this page from it. ${name} needs a proof server on this computer to send: start it (Docker, Midnight proof server 9), and if Chrome asks to let halfhand.app reach devices on your local network, allow it. Then refresh.`
+      : 'Nothing on localhost:6300, or this browser won’t let a page look. Start it with Docker if it isn’t running.');
   }
 }
 
@@ -571,6 +758,7 @@ async function loadCage() {
     code = await import('/wallet-app/cage.js');
   } catch (e) {
     state.codeMissing = true;
+    trace(`contract code: not loaded (${describeError(e, 120)})`);
     check('Contract code', 'bad', `Not on this build yet (${errorText(e)}). Connect and balances still work.`);
     emit();
     return;
@@ -581,9 +769,10 @@ async function loadCage() {
     // openCage asks the wallet for its shielded keys, so it can hang the same way.
     state.session = await ask(() => code.openCage({
       api: state.api, address: state.cage.address, indexerHttp: state.indexer.http, indexerWs: state.indexer.ws,
-      walletAddress: state.address, zkBase: `${location.origin}/wallet-app/zk`, walletName: walletName(),
+      walletAddress: state.address, zkBase: `${location.origin}/wallet-app/zk`, walletName: walletName(), trace,
     }));
   } catch (e) {
+    trace(`cage session: couldn't start (${connectorCode(e) ?? 'no code'}: ${describeError(e, 200)})`);
     check('Contract code', 'bad', `Couldn’t start: ${errorText(e)}`);
     if (e?.noAnswer) noAnswerWindow(() => retrySession());
     emit();
@@ -724,7 +913,7 @@ const FREE_STAGES = () => ['The judge frees your seat', 'Free'];
 export const waiting = { open: false, total: 1, done: 0, stages: [], stillTimer: null, retry: null };
 /** Why a window waits, one line under its title (11-06, round 2), in Tally's voice, with the times measured on preprod today: a block 30 s to a minute. */
 export const WHY = {
-  chain: 'Settled on Midnight: every seat, stack and payout waits for a block, usually 30 s to a minute. That’s what makes the table cheat-proof.',
+  chain: 'Settled on Midnight: every seat, stack and payout waits for a block, usually 30 s to a minute. That’s how your stake only moves in a settle anyone can look up.',
   door: 'Your tNIGHT goes into the cage on Midnight: one block, usually 30 s to a minute, and the judge checks your signature after. That’s what makes it safe to play with.',
   leave: 'Your seat is freed on Midnight, one block after your last round is settled, usually 30 s to a minute. That’s how your stack is only ever yours.',
   cash: 'Standing and the withdraw are two blocks on Midnight, usually 30 s to a minute each, and the money comes back only to your own wallet.',
@@ -1030,7 +1219,9 @@ export async function run(label, circuit, args, sk, { tx = { k: 1, n: 1 }, retry
   if (!waiting.open) openWaiting({ title: label, intro: `${sentence(promptsText({ approvals: 1, signature: false }, wallet))}. ${sentence(roughTime(roughSeconds({ moves: [{ kind: circuit === 'deposit' ? 'deposit' : circuit === 'withdraw' ? 'withdraw' : 'sit' }] })))}.`, total: 1 });
   setStages(TX_STAGES(wallet, circuit));
   const prefix = tx.n > 1 ? `transaction ${tx.k} of ${tx.n}: ` : '';
+  trace(`${label}: start (${circuit})`);
   const progress = (text) => {
+    trace(`${label}: ${text}`);
     state.progress = `${label}: ${text}`;
     if (button) { button.setAttribute('aria-busy', 'true'); button.textContent = stageWord(text); }
     const index = stageOfProgress(text);
@@ -1059,6 +1250,7 @@ export async function run(label, circuit, args, sk, { tx = { k: 1, n: 1 }, retry
   } catch (e) {
     const text = errorText(e);
     const sent = !!state.session.sent?.();
+    trace(`${label}: failed, ${sent ? 'after' : 'before'} sending (${connectorCode(e) ?? 'no code'}: ${describeError(e, 300)})`);
     if (isSessionLost(e) && !sent && !restarted && isWalletRestarted(e)) {
       log(`${label}: ${wallet} restarted itself. Nothing was sent. Getting a fresh link to ${wallet} and trying once more.`, 'failed');
       restart = { error: e, deadApi: state.api };

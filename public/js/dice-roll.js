@@ -1,4 +1,4 @@
-// The dice arithmetic of a proof table, in the browser. The same as contracts/dice-proof.compact in sealed-cage, to the bit:
+// The dice arithmetic of a proof table, in the browser. The same as contracts/dice-proof.compact in hall-cage, to the bit:
 // test/dice-proof-fair.test.js holds it to vectors the compiled contract wrote. persistentHash is SHA-256 of the fields in order.
 
 const fromHex = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16));

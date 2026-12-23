@@ -1,4 +1,4 @@
-// Art for Cup & Claim: The owner's painted upstairs room and dice cup become the table scene and the cup that shakes and
+// Art for Cup & Claim: Beo's painted upstairs room and dice cup become the table scene and the cup that shakes and
 // slams, on a shared palette, the same way Tally's art is ingested. The dice faces are drawn from code on the Hall's
 // 32-colour palette. Anything missing stays code-drawn, so the page always has something to show.
 //   npm run art:dice
@@ -9,7 +9,6 @@
 // Originals are only read; they are copied into art-source/dice/ first, so a rebuild doesn't need the originals folder.
 
 import { copyFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Img, R, encodePng } from './lib.js';
@@ -244,7 +243,7 @@ export function dieFace(face, size = 24) {
 
 /** The six faces as one SVG strip, so a die stays round and sharp at any size: soft corners and round pips. The wild 1 is amber. */
 export function diceSvg() {
-  // Round 3 (11-07): the sharp vector faces the owner preferred, redrawn with soft shading that suits the lamplit table: warm ivory
+  // Round 3 (11-07): the sharp vector faces Beo preferred, redrawn with soft shading that suits the lamplit table: warm ivory
   // lit from the top left, a squarer body (the pixel ones read boxy, so the corners are soft but not round), a dark edge, a
   // bevel of light along the top and left and shade along the bottom and right, and big, dark, glossy pips that read at
   // phone size. The wild 1 is an amber pip with a dark ring. Six faces in a row, 100 units each: the page shows one at a

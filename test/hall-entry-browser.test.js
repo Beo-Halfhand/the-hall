@@ -1,4 +1,4 @@
-// The way into the Hall (The owner, 11-06): the door asks a name and nothing else, and you stand in the Hall with your purse as it
+// The way into the Hall (Beo, 11-06): the door asks a name and nothing else, and you stand in the Hall with your purse as it
 // was. Picking a game is what asks how much to bring, naming the game. Leaving a table for the Hall or the menu asks first, and
 // standing up sends the stack home with no table left behind. Set SHOTS to a folder for the screenshots.
 
@@ -35,6 +35,7 @@ after(async () => {
 /** A browser session that counts every request that would make or take a seat, and collects page errors. */
 async function session(options = DESKTOP) {
   const context = await browser.newContext(options);
+  await context.addInitScript(() => { try { localStorage.setItem('hall.terms.v1', 'test'); } catch { /* none */ } }); // the first-deposit notice, agreed
   const page = await context.newPage();
   await page.emulateMedia({ reducedMotion: 'reduce' }); // the doorman's line lands whole, so it can be read at once
   page.errors = [];
@@ -80,7 +81,7 @@ async function chalkIn(page, name, look = 'adventurer') {
 
 /** Through the door, as a first visitor: the name, Enter the Hall, and the doorman's welcome. Returns the player token. */
 async function enter(page, name) {
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await chalkIn(page, name);
   await page.waitForFunction(() => /^In you come/.test(document.getElementById('line').textContent));
   await page.waitForSelector('#menu [data-id="seat"]');
@@ -92,7 +93,7 @@ async function seatedAtDice(page, { buyIn = 50, name = 'Leaver', table = { lobby
   const player = await apiPost('/players', { name });
   const t = await apiPost('/dice-tables', table);
   const seat = await apiPost(`/dice-tables/${t.id}/join`, { kind: 'human', buyIn }, player.token);
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.evaluate(([p, id, s]) => {
     localStorage.setItem('hall.player', p);
     localStorage.setItem(`hall.seat.${id}`, s);
@@ -103,7 +104,7 @@ async function seatedAtDice(page, { buyIn = 50, name = 'Leaver', table = { lobby
 for (const [options, size] of SIZES) {
   test(`first visit, ${size}: the door asks a name only, Enter the Hall lets you in standing, purse untouched, and no game is chosen for you`, { timeout: 60_000 }, async () => {
     const { context, page } = await session(options);
-    await page.goto(BASE);
+    await page.goto(`${BASE}/hall`);
     await page.waitForSelector('#dialogue:not([hidden])');
     await page.waitForSelector('#menu [data-id="who-new"]');
     const hall = await apiGet('/hall');
@@ -130,7 +131,7 @@ for (const [options, size] of SIZES) {
     await page.waitForFunction(() => /^In you come/.test(document.getElementById('line').textContent));
     const token = await tokenOf(page);
     assert.ok(token, 'a player now');
-    assert.equal(page.url(), `${BASE}/`, 'still in the Hall');
+    assert.equal(page.url(), `${BASE}/hall`, 'still in the Hall');
     assert.equal(await page.$('#looks:not([hidden])'), null, 'the avatar was chosen on the way in');
     assert.equal((await apiGet('/players/me', await tokenOf(page))).avatar, 'ranger', 'and it is the one picked');
     assert.equal(await page.$eval('#buyin-form', (f) => f.hidden), true);
@@ -160,7 +161,7 @@ for (const [options, size] of SIZES) {
 
 test('the name is refused at the door (a doorman\'s name): it says why and stays at the door', { timeout: 30_000 }, async () => {
   const { context, page } = await session();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.waitForSelector('#menu [data-id="who-new"]');
   await page.click('#menu [data-id="who-new"]');
   await page.waitForSelector('#seat-form:not([hidden])');
@@ -196,7 +197,7 @@ for (const [options, size] of SIZES) {
 
     await page.click('#menu [data-id="back"]'); // Not yet
     await page.waitForSelector('#dialogue', { state: 'hidden' });
-    assert.equal(page.url(), `${BASE}/`);
+    assert.equal(page.url(), `${BASE}/hall`);
     assert.deepEqual(page.seatCalls, [], 'Not yet makes nothing');
     assert.equal((await apiGet('/players/me', token)).purse.amount, 1000);
     assert.deepEqual((await apiGet('/players/me/seats', token)).seats, []);
@@ -257,7 +258,7 @@ for (const [options, size] of SIZES) {
     await page.waitForURL(new RegExp(`/dice\\?id=${id}`));
     await page.waitForSelector('#leave:not([hidden])', { timeout: 15_000 });
 
-    const hallLink = size === 'phone' ? async () => { await page.click('.nav-burger'); await page.click('#topnav a.nav-top[href="/"]'); } : () => page.click('#topnav a.nav-top[href="/"]');
+    const hallLink = size === 'phone' ? async () => { await page.click('.nav-burger'); await page.click('#topnav a.nav-top[href="/hall"]'); } : () => page.click('#topnav a.nav-top[href="/hall"]');
     await hallLink();
     await page.waitForSelector('#confirm-leave:not([hidden])');
     assert.equal(await page.textContent('#confirm-leave-line'), 'You’re seated at Cup & Claim with 50 chips. Leave the table and go to the Hall?');
@@ -272,7 +273,7 @@ for (const [options, size] of SIZES) {
 
     await hallLink();
     await page.click('#confirm-leave-go');
-    await page.waitForURL(`${BASE}/`, { timeout: 15_000 });
+    await page.waitForURL(`${BASE}/hall`, { timeout: 15_000 });
     await page.waitForSelector('#notice:not([hidden])');
     assert.equal(await page.textContent('#notice'), '50 returned to your purse (now 1000).');
     assert.deepEqual((await apiGet('/players/me/seats', token)).seats, [], 'stood up');
@@ -297,14 +298,14 @@ for (const [options, size] of SIZES) {
 test('leave for the Games menu while seated: asks with the game named, then stands and opens the bring prompt for that game', { timeout: 60_000 }, async () => {
   const { context, page } = await session();
   const { token, id } = await seatedAtDice(page, { name: 'Switcher', buyIn: 70 });
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForSelector('#leave:not([hidden])', { timeout: 15_000 });
   await page.click('#topnav .nav-drop > button'); // Games
-  await page.click('#topnav a[href="/?play=sealed-hand"]');
+  await page.click('#topnav a[href="/hall?play=sealed-hand"]');
   await page.waitForSelector('#confirm-leave:not([hidden])');
   assert.equal(await page.textContent('#confirm-leave-line'), 'You’re seated at Cup & Claim with 70 chips. Leave the table and go to Sealed Hand?');
   await page.click('#confirm-leave-go');
-  await page.waitForURL(`${BASE}/`, { timeout: 15_000 });
+  await page.waitForURL(`${BASE}/hall`, { timeout: 15_000 });
   await page.waitForSelector('#buyin-form:not([hidden])');
   assert.equal((await page.textContent('#menu [data-id="sit"]')).trim(), 'Sit down at Sealed Hand with 1,000');
   assert.deepEqual((await apiGet('/players/me/seats', token)).seats, []);
@@ -319,13 +320,13 @@ test('leave for the Games menu while seated: asks with the game named, then stan
 test('leave in the middle of a round, at a table of bots: Leave and go ends the round for you and lands in the Hall standing', { timeout: 90_000 }, async () => {
   const { context, page } = await session();
   const { token, id } = await seatedAtDice(page, { name: 'Midround', buyIn: 60, table: { lobbySeconds: 0, test: { rng: 7, botDelayMs: [400, 800], roundGapMs: 60_000 } } });
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForFunction(() => /after this round/.test(document.getElementById('leave')?.textContent ?? ''), null, { timeout: 15_000 });
-  await page.click('#topnav a.nav-top[href="/"]');
+  await page.click('#topnav a.nav-top[href="/hall"]');
   await page.waitForSelector('#confirm-leave:not([hidden])');
   assert.match(await page.textContent('#confirm-leave-line'), /^You’re seated at Cup & Claim with \d+ chips\. Leave the table and go to the Hall\?$/);
   await page.click('#confirm-leave-go');
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await page.waitForURL(`${BASE}/hall`, { timeout: 30_000 });
   assert.deepEqual((await apiGet('/players/me/seats', token)).seats, []);
   const table = await apiGet(`/dice-tables/${id}`);
   const round = table.round;
@@ -340,7 +341,7 @@ test('leave in the middle of a round, at a table of bots: Leave and go ends the 
 test('a chip table waiting in the lobby: "Deal me in now, with bots" fills the seats and deals at once; the clock stays for anyone who waits', { timeout: 60_000 }, async () => {
   const { context, page } = await session();
   const { token, id } = await seatedAtDice(page, { name: 'Impatient', buyIn: 50, table: { lobbySeconds: 300 } });
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForSelector('#deal-now', { timeout: 15_000 });
   assert.equal((await page.textContent('#deal-now')).trim(), 'Deal me in now, with bots');
   assert.equal((await apiGet(`/dice-tables/${id}`)).phase, 'lobby', 'still waiting: nothing happens until it is pressed');
@@ -387,7 +388,7 @@ async function warmDice() {
 for (const [options, size] of SIZES) {
   test(`arrival with tNIGHT on, ${size}: one choice, chips or tNIGHT; chips goes by the door and is remembered; tNIGHT goes by the cage`, { timeout: 90_000 }, async () => {
     const { context, page } = await session(options);
-    await page.goto(TN);
+    await page.goto(`${TN}/hall`);
     // Who first (11-10): before the way to play, a player: New here, or bringing a Player ID?
     await page.waitForFunction(() => document.getElementById('line').textContent === 'New here, or bringing a Player ID?');
     assert.deepEqual(await menuIds(page), ['who-new', 'who-restore'], 'no way to play, no door, no table before one is done');
@@ -422,7 +423,7 @@ for (const [options, size] of SIZES) {
     await page.click('#menu [data-id="mode-tnight"]');
     await page.waitForURL(/\/wallet\?door=1$/);
     assert.equal(await modeOf(page), 'tnight');
-    await page.goto(TN);
+    await page.goto(`${TN}/hall`);
     page.errors.length = 0; // the cage page's own noise, without a wallet, is not the Hall's
     await page.waitForSelector('#menu [data-id="cage"]');
     assert.equal(await page.textContent('#line'), hall.tnightEmpty);
@@ -441,7 +442,7 @@ for (const [options, size] of SIZES) {
     const player = await tnPlayer(name);
     const warm = await warmDice();
     const { context, page } = await session(options);
-    await page.goto(TN);
+    await page.goto(`${TN}/hall`);
     const hall = await tnGet('/hall');
     await page.evaluate(([t, p]) => {
       localStorage.setItem('hall.player', p);
@@ -455,7 +456,7 @@ for (const [options, size] of SIZES) {
     assert.equal(await page.textContent('#line'), `Welcome back, ${name}. The cage holds 50 tNIGHT for you. Pick a game and the judge seats you, nothing to approve.`);
     assert.deepEqual(await menuIds(page), ['seat', 'watch', 'rules', 'cage', 'mode-chips']);
     assert.equal((await page.textContent('#menu [data-id="seat"]')).trim(), 'Take a seat');
-    assert.equal((await page.textContent('#menu [data-id="cage"]')).trim(), 'Cage: 50 tNIGHT · Cash out · Top up'); // the one cage line, every menu (The owner, 11-07)
+    assert.equal((await page.textContent('#menu [data-id="cage"]')).trim(), 'Cage: 50 tNIGHT · Cash out · Top up'); // the one cage line, every menu (Beo, 11-07)
     await shot(page, `tn-hall-funded-${size}`);
     assert.ok(await noSideScroll(page));
     await page.click('#menu [data-id="seat"]');
@@ -483,9 +484,9 @@ for (const [options, size] of SIZES) {
 
 test('the Games menu with nothing said yet: the game’s sign asks chips or tNIGHT by name, and the one pressed is the way from then on', { timeout: 60_000 }, async () => {
   const { context, page } = await session();
-  await page.goto(`${TN}/?play=sealed-hand`);
+  await page.goto(`${TN}/hall?play=sealed-hand`);
   await page.waitForSelector('#menu [data-id="join"]');
-  assert.equal(page.url(), `${TN}/`);
+  assert.equal(page.url(), `${TN}/hall`);
   assert.match(await page.textContent('#line'), /^Sealed Hand\. /);
   const ids = await menuIds(page);
   assert.equal(ids[0], 'join');
@@ -507,9 +508,9 @@ test('switching games in tNIGHT mode keeps to tNIGHT: the Games link goes to tha
   const token = await verifiedDoor('Hopper', 40);
   const player = await tnPlayer('Hopper');
   const { context, page } = await session();
-  await page.goto(TN);
+  await page.goto(`${TN}/hall`);
   await page.evaluate(([t, p]) => { localStorage.setItem('hall.player', p); localStorage.setItem('cage.door', t); localStorage.setItem('hall.mode', 'tnight'); localStorage.setItem('hall.tnight.told', '1'); }, [token, player]);
-  await page.goto(`${TN}/?play=sealed-hand`);
+  await page.goto(`${TN}/hall?play=sealed-hand`);
   await page.waitForURL(/\/table\?id=[0-9a-f]{64}$/, { timeout: 15_000 });
   const id = new URL(page.url()).searchParams.get('id');
   const view = await tnGet(`/tables/${id}`);
@@ -528,7 +529,7 @@ test('the table list in tNIGHT mode: every row says which way it is, and a chips
   const warm = await warmDice();
   const { context, page } = await session();
   const lister = await tnPlayer('Lister');
-  await page.goto(TN);
+  await page.goto(`${TN}/hall`);
   await page.evaluate((p) => { localStorage.setItem('hall.player', p); localStorage.setItem('hall.mode', 'tnight'); }, lister);
   await page.reload();
   await page.waitForSelector(`#in-play .row[data-table="${chips.id}"] button`, { timeout: 10_000 });
@@ -553,7 +554,7 @@ test('leaving a tNIGHT table for the Hall: it asks, in tNIGHT, and the Hall open
   await tnPost(`/judge/tables/${t.id}/verified`, { cageId: A, ok: true, atRiskStar: '40000000', balanceStar: '40000000', epoch: 1, lastRound: '40' }, jh);
   const player = await tnPlayer('Prober');
   const { context, page } = await session();
-  await page.goto(TN);
+  await page.goto(`${TN}/hall`);
   await page.evaluate(([id, s, p]) => { localStorage.setItem('hall.player', p); localStorage.setItem(`hall.seat.${id}`, s); localStorage.setItem('hall.mode', 'tnight'); }, [t.id, claim.token, player]);
 
   // The returning visitor, still seated for tNIGHT: the Hall offers the way back, by game and table, in tNIGHT.
@@ -564,11 +565,11 @@ test('leaving a tNIGHT table for the Hall: it asks, in tNIGHT, and the Hall open
   await page.waitForURL(new RegExp(`/dice\\?id=${t.id}`));
   await page.waitForSelector('#leave:not([hidden])', { timeout: 15_000 });
 
-  await page.click('#topnav a.nav-top[href="/"]');
+  await page.click('#topnav a.nav-top[href="/hall"]');
   await page.waitForSelector('#confirm-leave:not([hidden])');
   assert.match(await page.textContent('#confirm-leave-line'), /^You’re seated at Cup & Claim with \d+ tNIGHT\. Leave the table and go to the Hall\?$/);
   await page.click('#confirm-leave-go');
-  await page.waitForURL(`${TN}/`, { timeout: 90_000 });
+  await page.waitForURL(`${TN}/hall`, { timeout: 90_000 });
   await page.waitForSelector('#menu [data-id="cage"], #menu [data-id="seat"]');
   assert.equal(await modeOf(page), 'tnight', 'still tNIGHT');
   const ids = await menuIds(page);
@@ -583,7 +584,7 @@ test('leaving a tNIGHT table for the Hall: it asks, in tNIGHT, and the Hall open
 test('staging only: "Start fresh as a new visitor" in the top bar forgets the mode, the name and the wallet choice, keeps the cage key, and lands at the first question; the chips Hall has no such link', { timeout: 60_000 }, async () => {
   const { context, page } = await session();
   const { token } = await tnPost('/players', { name: 'Freshly' }); // a purse on this Hall (a token from the other server would be dropped as unknown)
-  await page.goto(TN);
+  await page.goto(`${TN}/hall`);
   await page.evaluate(([t]) => {
     localStorage.setItem('hall.player', t);
     localStorage.setItem('hall.mode', 'chips');
@@ -605,7 +606,7 @@ test('staging only: "Start fresh as a new visitor" in the top bar forgets the mo
   assert.equal((await page.textContent('#who')).trim(), '', 'a new visitor');
   assert.deepEqual(await menuIds(page), ['who-new', 'who-restore']);
   // the chips Hall (no FRESH_START) has no such link
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.waitForSelector('#topnav');
   await page.waitForTimeout(600);
   assert.equal(await page.$('#nav-fresh'), null);
@@ -625,3 +626,28 @@ function seenHandGuide(b) {
     return context;
   };
 }
+
+// The header's title holds its whole glyphs (11-12): with overflow hidden on a 1.05 line, Cinzel's letters stood out of the
+// title's box and a layout checker read it as clipped. Every letter inside the box, never hidden, at a phone and a wide desktop.
+test('header title: its text sits inside its own box on the Hall, Start, both tables and Agents', async () => {
+  for (const width of [390, 1440]) {
+    const { context, page } = await session({ viewport: { width, height: 900 } });
+    for (const path of ['/hall', '/hall/start', '/hall/table', '/hall/dice', '/hall/agents']) {
+      await page.goto(BASE + path, { waitUntil: 'load' });
+      await page.evaluate(() => document.fonts?.ready);
+      const m = await page.evaluate(() => {
+        const h = document.querySelector('header.hud > h1.title');
+        if (!h) return null;
+        const b = h.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(h);
+        const rs = [...r.getClientRects()].filter((x) => x.width > 0.5);
+        const out = rs.some((x) => x.left < b.left - 1.5 || x.right > b.right + 1.5 || x.top < b.top - 1.5 || x.bottom > b.bottom + 1.5);
+        return { out, off: h.classList.contains('title-off'), wide: h.scrollWidth > h.clientWidth + 1 };
+      });
+      assert.ok(m, `${path} at ${width}: a header title`);
+      assert.equal(m.out, false, `${path} at ${width}: the title's text inside its box`);
+      assert.equal(m.wide, false, `${path} at ${width}: no sideways overflow`);
+      assert.equal(m.off, false, `${path} at ${width}: the title shown`);
+    }
+    await context.close();
+  }
+});

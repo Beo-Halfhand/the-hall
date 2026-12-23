@@ -6,7 +6,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { fail, json, withPageHeaders } from './http.js';
-import { recGet, recPut, recSearch } from './records.js';
+import { proofTableChecks, recGet, recPut, recSearch } from './records.js';
 
 const LIST_MAX = 100;
 const keyOf = (round) => `r:${String(round).padStart(12, '0')}`;
@@ -86,10 +86,12 @@ export async function flushReceipts(env, s, gameId) {
 /** What a reader needs to check a receipt without trusting this page. */
 const howToCheck = (r) => ({
   fingerprint: 'SHA-256 over the domain string, u32 table, u64 round, the house commitment and each seat\'s commitment (32 zero bytes for a seat not dealt in). Compare it with fingerprint.hash.',
-  house: 'SHA-256("cup-and-claim/house/v1" ‖ opened.houseSeed) must equal fingerprint.houseCommit.',
+  house: 'At an ordinary table, SHA-256("cup-and-claim/house/v1" ‖ opened.houseSeed) must equal fingerprint.houseCommit.',
   shownCups: 'For a cup with dice and seed: SHA-256("cup-and-claim/commit/v1" ‖ seed) must equal its commit, and SHA-256("cup-and-claim/roll/v1" ‖ houseSeed ‖ seed ‖ u32 seat ‖ u32 engineRound) cut into 16-bit words, each mod 6 plus 1, must be its dice.',
-  chain: `On the cage ${r.cage?.address} (Midnight preprod), the settleBatch entry with table ${r.table} and roundNo ${r.settle?.chainRound ?? r.round} moves tables[${r.table}].lastRound to that number. Its balance changes are the chips moved here. Any indexer can find it by reading that counter over block height: sealed-cage/scripts/check-receipt.mjs does that.`,
-  houseAttested: 'The fingerprint and the counts are this server\'s word, not the chain\'s: only the money settles on chain. A cup that stayed shut can\'t be recomputed by anyone else, so its count is house-attested. The fingerprint is not on chain either; postedAt is this server\'s clock.',
+  chain: `On the cage ${r.cage?.address} (Midnight preprod), the settleBatch entry with table ${r.table} and roundNo ${r.settle?.chainRound ?? r.round} moves tables[${r.table}].lastRound to that number. Its balance changes are the chips moved here. Any indexer can find it by reading that counter over block height: scripts/check-receipt.mjs in github.com/Beo-Halfhand/hall-cage does that.`,
+  houseAttested: 'At an ordinary table the fingerprint and the counts are this server\'s word, not the chain\'s: only the money settles on chain. A cup that stayed shut can\'t be recomputed by anyone else, so its count is house-attested. The fingerprint is not on chain either; postedAt is this server\'s clock.',
+  ...proofTableChecks(r),
+  ...(r.dice ? { salt: 'SHA-256("cup-and-claim:salt:v2" padded to 32 ‖ opened.houseSeed ‖ u32 table ‖ u32 round ‖ the six seats\' commitments, 32 zero bytes for a seat not dealt in ‖ dice.contract) must equal dice.salt.' } : {}),
 });
 
 const NUMBER = /^(\d{1,10})-(\d{1,15})(\.json)?$/;

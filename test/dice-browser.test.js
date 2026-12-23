@@ -54,7 +54,7 @@ async function newTable(extra = {}) {
 
 test('the Hall lists Cup & Claim as a live sign, and its page carries the plaque', async () => {
   const { context, page } = await session();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.waitForSelector('[data-game="cup-and-claim"]');
   const status = await page.getAttribute('[data-game="cup-and-claim"]', 'data-status');
   assert.equal(status, 'live');
@@ -64,7 +64,7 @@ test('the Hall lists Cup & Claim as a live sign, and its page carries the plaque
 test('phone: sit down, the cup shakes and slams, bid with a raise, call Liar, choose the proof, see the count', async () => {
   const id = await newTable();
   const { context, page } = await session(PHONE);
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForSelector('#join-box:not([hidden])');
   assert.match(await page.textContent('.plaque-line'), /I choose what to show: the dice, or just the count\./);
   await shot(page, 'dice-phone-join');
@@ -125,7 +125,7 @@ test('phone: sit down, the cup shakes and slams, bid with a raise, call Liar, ch
   assert.match(await page.textContent('#ar-place'), /by stack, of \d at this table$/);
   assert.equal((await page.textContent('#ar-again')).trim(), 'Next round'); // chips tables say Next round (the 11-09 pass)
   assert.equal(await page.$('#actions [data-action="next"]'), null);
-  assert.equal(await page.$$eval('#move-row button', (b) => b.length), 0, 'the round is over: no Bid, no Liar, no Fold to press (The owner, 11-05)');
+  assert.equal(await page.$$eval('#move-row button', (b) => b.length), 0, 'the round is over: no Bid, no Liar, no Fold to press (Beo, 11-05)');
   assert.equal(await page.$('#bid-confirm'), null);
   assert.ok(await noSideScroll(page));
   assert.deepEqual(page.errors, []);
@@ -136,7 +136,7 @@ test('phone: chips at another dice table: the second table says so with a way ba
   const idA = await newTable();
   const idB = await newTable();
   const { context, page } = await session(PHONE);
-  await page.goto(`${BASE}/dice?id=${idA}`);
+  await page.goto(`${BASE}/hall/dice?id=${idA}`);
   await page.waitForSelector('#join-box:not([hidden])');
   await page.fill('#join-name', 'Wanderer');
   await page.click('#join-submit');
@@ -144,7 +144,7 @@ test('phone: chips at another dice table: the second table says so with a way ba
   await page.waitForFunction(() => /Your stack 995/.test(document.getElementById('purse-bar').textContent));
 
   // The second table, the way a second tap on the stairs gets there.
-  await page.goto(`${BASE}/dice?id=${idB}&join=1`);
+  await page.goto(`${BASE}/hall/dice?id=${idB}&join=1`);
   await page.waitForSelector('#join-return', { timeout: 15_000 });
   assert.match(await page.textContent('#join-note'), /still seated at Cup & Claim, table \d+ \(995 chips\).*Leave it and bring my stack here.*Back to Cup & Claim, table \d+/);
   assert.ok(await page.$eval('#join-form', (el) => el.hidden), 'no form to fail with');
@@ -159,12 +159,12 @@ test('phone: chips at another dice table: the second table says so with a way ba
 
 test('phone: /dice with no table says so, and Start a table makes one and lands on it', async () => {
   const { context, page } = await session(PHONE);
-  await page.goto(`${BASE}/dice`);
+  await page.goto(`${BASE}/hall/dice`);
   await page.waitForSelector('#start-table');
   assert.equal(await page.textContent('#phase'), 'No table yet');
   assert.equal(await page.textContent('#join-title'), 'No table yet');
   assert.ok(await page.$eval('#join-form', (el) => el.hidden));
-  assert.equal(await page.getAttribute('#back-to-hall', 'href'), '/');
+  assert.equal(await page.getAttribute('#back-to-hall', 'href'), '/hall');
   await shot(page, 'dice-phone-no-table');
   assert.ok(await noSideScroll(page));
   await page.click('#start-table');
@@ -179,7 +179,7 @@ test('desktop: watching shows every cup shut and never a die of anyone’s', asy
   const { token } = await apiPost(`/dice-tables/${id}/join`, { name: 'Someone' });
   await fetch(`${BASE}/dice-tables/${id}/act`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'bid', count: 2, face: 3 }) });
   const { context, page } = await session(DESKTOP);
-  await page.goto(`${BASE}/dice?id=${id}&watch=1`);
+  await page.goto(`${BASE}/hall/dice?id=${id}&watch=1`);
   await page.waitForSelector('.cup-card');
   assert.equal(await page.textContent('#mode'), 'watching');
   assert.match(await page.textContent('#cup-title'), /Every cup stays shut/);
@@ -197,15 +197,15 @@ test('leaving a dice table: the Hall says what came back, once, and offers no wa
   const left = await (await fetch(`${BASE}/dice-tables/${id}/leave`, { method: 'POST', headers: { authorization: `Bearer ${seat.token}` }, body: '{}' })).json();
   assert.equal(left.amount, 50);
   const { context, page } = await session();
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.evaluate(([t, tableId]) => {
     localStorage.setItem('hall.player', t);
     localStorage.setItem('hall.left', JSON.stringify({ id: tableId, page: '/dice', amount: 50, told: false }));
   }, [player.token, id]);
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.waitForSelector('#notice:not([hidden])');
   assert.equal(await page.textContent('#notice'), '50 returned to your purse (now 1000).');
-  // Standing is standing (The owner, 11-06): the first choice is a game, not the table just left.
+  // Standing is standing (Beo, 11-06): the first choice is a game, not the table just left.
   assert.equal((await page.textContent('#menu button')).trim(), 'Take a seat');
   assert.equal(await page.$('#menu [data-id="resit"]'), null);
   assert.doesNotMatch(await page.textContent('#menu'), /Back to Cup & Claim/);
@@ -229,7 +229,7 @@ test('no 1s in the cup: the counts line and the To beat line never print the wor
   assert.ok(id, 'a generator that deals no wilds');
   const { context, page } = await session(PHONE);
   await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [`hall.seat.${id}`, token]);
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForFunction(() => /You hold, with wilds/.test(document.getElementById('counts').textContent), null, { timeout: 20_000 });
   const counts = await page.textContent('#counts');
   assert.doesNotMatch(counts, /null/);
@@ -237,7 +237,7 @@ test('no 1s in the cup: the counts line and the To beat line never print the wor
   // A watcher is never the one to bid, so this is the To beat line with no hint after it.
   await fetch(`${BASE}/dice-tables/${id}/act`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'bid', count: 1, face: 2 }) });
   const watcher = await session(PHONE);
-  await watcher.page.goto(`${BASE}/dice?id=${id}&watch=1`);
+  await watcher.page.goto(`${BASE}/hall/dice?id=${id}&watch=1`);
   await watcher.page.waitForFunction(() => /To beat/.test(document.getElementById('to-beat')?.textContent ?? ''), null, { timeout: 20_000 });
   assert.doesNotMatch(await watcher.page.textContent('#to-beat'), /null/);
   assert.deepEqual(page.errors, []);
@@ -248,31 +248,32 @@ test('no 1s in the cup: the counts line and the To beat line never print the wor
 test('the panel says who you are trusting, and a chip table does not claim the chain', async () => {
   const id = await newTable();
   const { context, page } = await session(PHONE);
-  await page.goto(`${BASE}/dice?id=${id}&watch=1`);
+  await page.goto(`${BASE}/hall/dice?id=${id}&watch=1`);
   await page.waitForSelector('#trust');
   const text = await page.textContent('#trust');
   assert.match(text, /Your cup/);
   assert.match(text, /Other players never see it\. The house deals it\./);
   assert.match(text, /locked by fingerprint at the deal/);
-  assert.match(text, /house’s word, for now/);
+  assert.match(text, /at this table that’s the house’s word\. At a proof table, the chain checks it\./);
+  assert.match(await page.textContent('#rules'), /a shut cup's count is the house's word\. At a proof table, your own page makes yours\. Each cup is sealed on Midnight/);
   assert.match(await page.textContent('#trust-chips'), /^Play chips, on the house’s ledger\. Nothing here goes on chain\.$/);
   assert.deepEqual(page.errors, []);
   await context.close();
 });
 
-// ---------- the room on the owner's table art, the reveal, and the Player ID (11-06) ----------
+// ---------- the room on Beo's table art, the reveal, and the Player ID (11-06) ----------
 
 /** Seats a player with a Player ID at a fresh table, from the page, at the given size. */
 async function seatedWithId(options) {
   const id = await newTable({ botDelayMs: [600, 1000] });
-  const player = await apiPost('/players', { name: 'The owner', testChips: 900 });
+  const player = await apiPost('/players', { name: 'Beo', testChips: 900 });
   const s = await session(options);
   await s.context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await s.page.goto(BASE);
+  await s.page.goto(`${BASE}/hall`);
   await s.page.evaluate((t) => localStorage.setItem('hall.player', t), player.token);
-  await s.page.goto(`${BASE}/dice?id=${id}`);
+  await s.page.goto(`${BASE}/hall/dice?id=${id}`);
   await s.page.waitForSelector('#join-box:not([hidden])');
-  if (await s.page.isVisible('#join-name')) await s.page.fill('#join-name', 'The owner');
+  if (await s.page.isVisible('#join-name')) await s.page.fill('#join-name', 'Beo');
   await s.page.click('#join-submit');
   await s.page.waitForSelector('.my-dice.shown .die', { timeout: 15_000 });
   return { ...s, id, player };
@@ -290,7 +291,7 @@ async function playToTheCall(page) {
   await page.waitForSelector('#reveal:not([hidden])', { timeout: 20_000 });
 }
 
-test('the room is the owner\'s table art, a band of the table on a phone (Phase A, 11-07) and cropped to the lamp, window and table on a laptop, never stretched, nothing laid over it, the cups on the table top', { timeout: 90_000 }, async () => {
+test('the room is Beo\'s table art, a band of the table on a phone (Phase A, 11-07) and cropped to the lamp, window and table on a laptop, never stretched, nothing laid over it, the cups on the table top', { timeout: 90_000 }, async () => {
   for (const [options, wide] of [[PHONE, false], [{ viewport: { width: 1280, height: 800 } }, true]]) {
     const { context, page } = await seatedWithId(options);
     await page.waitForSelector('.table-cup', { state: 'attached' });
@@ -371,7 +372,7 @@ test('No Player ID on your badge or the page, and the first win says where to co
   await context.close();
 });
 
-// ---------- round 3 (The owner, 11-06): the seats as in Sealed Hand, his Grok cups, the sharp dice, the symbol on the tapestry ----------
+// ---------- round 3 (Beo, 11-06): the seats as in Sealed Hand, his Grok cups, the sharp dice, the symbol on the tapestry ----------
 
 /** Where each figure, cup and badge is, and what it's drawn with. */
 const tableNow = (page) => page.evaluate(() => {
@@ -448,7 +449,7 @@ test('watching: every seat stands at the table, none at the front', { timeout: 6
   const id = await newTable({ botDelayMs: [600, 1000] });
   await apiPost(`/dice-tables/${id}/join`, { name: 'Sitter' });
   const { context, page } = await session();
-  await page.goto(`${BASE}/dice?id=${id}&watch=1`);
+  await page.goto(`${BASE}/hall/dice?id=${id}&watch=1`);
   await page.waitForFunction(() => document.querySelectorAll('.table-figure').length === 4, null, { timeout: 20_000 });
   const t = await tableNow(page);
   assert.deepEqual([...t.figures].sort((a, b) => a.cx - b.cx).map((f) => f.seat), [0, 1, 2, 3]);
@@ -456,7 +457,7 @@ test('watching: every seat stands at the table, none at the front', { timeout: 6
   await context.close();
 });
 
-test('the cups are the owner\'s Grok cups, cut out clean; the dice are the sharp faces everywhere; the symbol is whole on the tapestry', { timeout: 90_000 }, async () => {
+test('the cups are Beo\'s Grok cups, cut out clean; the dice are the sharp faces everywhere; the symbol is whole on the tapestry', { timeout: 90_000 }, async () => {
   for (const [options, wide] of [[PHONE, false], [{ viewport: { width: 1280, height: 800 } }, 'cropped'], [{ viewport: { width: 1280, height: 1500 } }, true]]) { // 11-10: a wide window too short for the whole picture fills the column with a crop that starts below the wall: no symbol there
     const { context, page } = await seatedWithId(options);
     await page.waitForSelector('.table-cup', { state: 'attached' });
@@ -526,7 +527,7 @@ test('Tally\'s guide: the first sit shows the card once, word for word, after th
   await page.click('#guide-ok');
   // a watcher is never shown it
   const watcher = await session(PHONE);
-  await watcher.page.goto(`${BASE}/dice?id=${id}&watch=1`);
+  await watcher.page.goto(`${BASE}/hall/dice?id=${id}&watch=1`);
   await watcher.page.waitForSelector('#cups .cup-card', { timeout: 15_000 });
   await watcher.page.waitForTimeout(2500);
   assert.equal(await watcher.page.$('#dice-guide:not([hidden])'), null);
@@ -539,7 +540,7 @@ test('Tally\'s guide: when storage is blocked it shows anyway, and nothing break
   const id = await newTable({ botDelayMs: [600, 1000] });
   const { context, page } = await session(PHONE);
   await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForSelector('#join-box:not([hidden])');
   await page.fill('#join-name', 'NoStore');
   await page.click('#join-submit');
@@ -557,7 +558,7 @@ const turnNotes = (page) => page.$$eval('#cups .cup-card', (els) => els.map((e) 
 test('the action on the cards: YOUR TURN in gold on yours, thinking… on theirs with the glow breathing, a claim pops on the claimer\'s card and settles into the chip, Lie! flashes on the caller\'s, the count puts Wrong and the cost on the loser\'s', { timeout: 120_000 }, async () => {
   const id = await newTable({ botDelayMs: [1800, 2600] });
   const { context, page } = await session({ viewport: { width: 720, height: 1000 }, deviceScaleFactor: 2 });
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForSelector('#join-box:not([hidden])');
   await page.fill('#join-name', 'Probe');
   await page.click('#join-submit');
@@ -618,7 +619,7 @@ test('reduced motion: the turn note changes, nothing pulses or pops', { timeout:
   const id = await newTable({ botDelayMs: [1800, 2600] });
   const { context, page } = await session(PHONE);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(`${BASE}/dice?id=${id}`);
+  await page.goto(`${BASE}/hall/dice?id=${id}`);
   await page.waitForSelector('#join-box:not([hidden])');
   await page.fill('#join-name', 'Still');
   await page.click('#join-submit');

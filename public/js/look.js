@@ -1,4 +1,4 @@
-// A player's avatar, checked before a seat is asked for (11-10, the owner's first tNIGHT run on live: "Sit me down at Sealed Hand" failed with
+// A player's avatar, checked before a seat is asked for (11-10, Beo's first tNIGHT run on live: "Sit me down at Sealed Hand" failed with
 // bad_avatar because his saved look wasn't one the server accepts, and nothing on the page had looked at it first).
 //
 //   ensureLook(current)   a valid avatar id, or null if the player chose not to pick one. No seat request is sent without one.

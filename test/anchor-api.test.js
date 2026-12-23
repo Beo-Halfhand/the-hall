@@ -1,4 +1,4 @@
-// The seal-anchor gate through a real local Worker, with the fake anchor service standing in for the Mini (test/fake-anchor.js).
+// The seal-anchor gate through a real local Worker, with the fake anchor service standing in for the real one (test/fake-anchor.js).
 // Both games, both modes, the service offline, the service silent (the lock times out), the token, and the record's anchor part.
 
 import test, { after, before } from 'node:test';

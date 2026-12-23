@@ -1,7 +1,7 @@
 // Which cage a compiled contract is, read from its generated contract/index.js. The Hall speaks cage v4b with L1 only: permits,
 // seatByJudge with a from-table (v4 had moveByJudge), a revoke as a deposit (v4 had revoke), a settleBatch of 4 entries
 // (the first v4b build, and every older cage, took 8), and maxGrant (L1: a permit runs at most that long past the block's clock).
-// copy-contract.mjs and preview-build.mjs both stop on anything else, so an older build stops on the owner's machine, not in a
+// copy-contract.mjs and preview-build.mjs both stop on anything else, so an older build stops on Beo's machine, not in a
 // player's browser. The width pattern is the one the judge checks at start (checkBatchWidth in
 // sealed-cage-v4b-wire/scripts/judge-cycle.mjs), so the Hall and the judge read a build the same way.
 

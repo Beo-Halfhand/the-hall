@@ -1,4 +1,4 @@
-// Tally keeps the door (The owner, 11-06): one doorman, no setting and no ?doorman= switch.
+// Tally keeps the door (Beo, 11-06): one doorman, no setting and no ?doorman= switch.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,14 @@ test('doorman: the lines a visitor and an agent hear are all there', () => {
   assert.ok(d.rules.length >= 6);
 });
 
+test('doorman: the tNIGHT menu entry follows TNIGHT_TABLES, as features.tnight does', () => {
+  const entry = (env) => doormanFor(env).menu.find((item) => item.id === 'tnight');
+  assert.deepEqual(entry({ TNIGHT_TABLES: 'on' }), { id: 'tnight', label: 'Play with tNIGHT', available: true });
+  for (const env of [undefined, {}, { TNIGHT_TABLES: 'off' }]) assert.deepEqual(entry(env), { id: 'tnight', label: 'Play with tNIGHT', available: false, note: 'coming soon' });
+  assert.equal(doormanFor({ TNIGHT_TABLES: 'on' }).menu.length, 4, 'same four entries');
+});
+
 test('doorman: nobody new takes Tally\'s name or the retired Clockwork\'s, however it is spaced', () => {
   for (const name of ['Tally', 'tally', 'T a l l y', 'Clockwork', 'clock-work.']) assert.equal(isDoormanName(name), true, name);
-  for (const name of ['The owner', 'Tallyho', 'Hollis', 'Mott', 'Tally · house']) assert.equal(isDoormanName(name), false, name);
+  for (const name of ['Beo', 'Tallyho', 'Hollis', 'Mott', 'Tally · house']) assert.equal(isDoormanName(name), false, name);
 });

@@ -26,6 +26,9 @@ importers:
       '@midnight-ntwrk/midnight-js-fetch-zk-config-provider':
         specifier: 5.0.0
         version: 5.0.0
+      '@midnight-ntwrk/midnight-js-http-client-proof-provider':
+        specifier: 5.0.0
+        version: 5.0.0
       '@midnight-ntwrk/midnight-js-indexer-public-data-provider':
         specifier: 5.0.0
         version: 5.0.0
@@ -51,9 +54,6 @@ importers:
         specifier: 3.3.0
         version: 3.3.0
     devDependencies:
-      '@midnight-ntwrk/midnight-js-http-client-proof-provider':
-        specifier: 5.0.0
-        version: 5.0.0
       '@midnight-ntwrk/midnight-js-node-zk-config-provider':
         specifier: 5.0.0
         version: 5.0.0

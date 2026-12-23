@@ -49,7 +49,7 @@ export async function lobbyRoute(request, env, parts) {
     const info = LOBBY_GAMES[opts.game];
     return json({ ...out, game: opts.game, api: `${info.api}/${out.id}`, join: `POST ${info.api}/${out.id}/join`, watch: `${info.page}?id=${out.id}&watch=1` }, out.created ? 201 : 200);
   }
-  return fail(404, 'not_found', 'Use GET /lobby/tables or POST /lobby/open. The page is /lobby.');
+  return fail(404, 'not_found', 'Use GET /lobby/tables or POST /lobby/open. The page is /hall/lobby.');
 }
 
 /** GET /watch/:game/:n → the table page, watching. */
@@ -57,9 +57,9 @@ export async function watchRoute(request, env, parts) {
   if (request.method !== 'GET') return fail(405, 'method', 'Use GET /watch/<game>/<table number>.');
   const game = gameOf(parts[1]);
   const n = Number(parts[2]);
-  if (!game || parts.length !== 3 || !Number.isInteger(n) || n < 1) return fail(404, 'not_found', 'A watch link is /watch/sealed-hand/<n> or /watch/cup-and-claim/<n>. The lobby lists them: /lobby.');
+  if (!game || parts.length !== 3 || !Number.isInteger(n) || n < 1) return fail(404, 'not_found', 'A watch link is /watch/sealed-hand/<n> or /watch/cup-and-claim/<n>. The lobby lists them: /hall/lobby.');
   const byGame = await (await directoryStub(env).fetch('https://directory/list')).json();
   const t = (byGame[game] ?? []).find((x) => x.n === n);
-  if (!t) return fail(404, 'no_table', `${LOBBY_GAMES[game].name} table ${n} is not open now. The lobby lists the open ones: /lobby.`);
+  if (!t) return fail(404, 'no_table', `${LOBBY_GAMES[game].name} table ${n} is not open now. The lobby lists the open ones: /hall/lobby.`);
   return new Response(null, { status: 302, headers: { location: `${LOBBY_GAMES[game].page}?id=${t.id}&watch=1`, 'cache-control': 'no-store' } });
 }

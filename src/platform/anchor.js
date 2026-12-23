@@ -2,7 +2,7 @@
 //
 // A round's seal (Sealed Hand's deck seal, Cup & Claim's dice fingerprint) is a hash the Records book posts before any card
 // moves. Here it also goes on chain: one `attest` into an attestation vault on Midnight preprod, payload = the seal, made by
-// the Mini's seal-anchor service (halfhand-ledger/references/notary/seal-anchor.mjs) with its own preprod wallet. The Worker
+// the seal-anchor service (halfhand-ledger/references/notary/seal-anchor.mjs) with its own preprod wallet. The Worker
 // never holds a key: it queues the seal, the service takes it, and posts back the transaction and block.
 //
 //   lock        the round waits for the anchor: no move, no bot, no clock, your cards still face down, until it lands or fails

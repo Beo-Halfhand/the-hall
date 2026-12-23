@@ -4,7 +4,7 @@
 import { PLAYER_KEY, api, h, seatKey, store } from './common.js';
 
 const GAME_NAMES = { 'sealed-hand': 'Sealed Hand', 'cup-and-claim': 'Cup & Claim' };
-const apiOf = (page) => (page === '/dice' ? '/dice-tables' : '/tables');
+const apiOf = (page) => (/^(\/hall)?\/dice$/.test(page) ? '/dice-tables' : '/tables'); // '/dice' saved before the 12-18 move, or '/hall/dice'
 
 /** "Sealed Hand, table 2": the game's name and the table's number, from the Hall's list or from the table itself (`n`) once it's off the list. */
 export async function tableLabel(gameId, tableId, n = null) {
@@ -23,6 +23,8 @@ export async function tableLabel(gameId, tableId, n = null) {
 export function paintTrust(view) {
   const line = document.getElementById('trust-chips');
   if (line && view?.cage) line.textContent = 'On chain.';
+  const cup = document.getElementById('trust-cup');
+  if (cup && view?.proof) cup.textContent = 'Other players never see it, and neither does the house unless you show it. Your page makes its secret and your wallet seals it.';
   const count = document.getElementById('trust-count');
   if (count && view?.proof) count.textContent = 'Sealed on chain before anyone sees a die, and checked on chain at a call. The house can’t pick your dice or see them. Bidding stays on the house’s server.';
 }
@@ -107,14 +109,15 @@ export function confirmLeave({ game, stack, onLeave, where = 'the Hall', unit = 
 }
 
 /** The other game in the Hall, for the Move button at a tNIGHT table. */
-const OTHER_GAME = { '/table': { id: 'cup-and-claim', api: '/dice-tables', page: '/dice', name: 'Cup & Claim' }, '/dice': { id: 'sealed-hand', api: '/tables', page: '/table', name: 'Sealed Hand' } };
-export const otherGame = (page) => OTHER_GAME[page];
+const OTHER_GAME = { '/table': { id: 'cup-and-claim', api: '/dice-tables', page: '/hall/dice', name: 'Cup & Claim' }, '/dice': { id: 'sealed-hand', api: '/tables', page: '/hall/table', name: 'Sealed Hand' } };
+const gameKey = (page) => String(page ?? '').replace(/^\/hall(?=\/)/, ''); // OTHER_GAME is keyed without the /hall prefix
+export const otherGame = (page) => OTHER_GAME[gameKey(page)];
 
 /**
  * A tNIGHT table of the other game that can take a seat now: a warm one first, or any that's seating, or a new one. Its public view too, for the limits the seat is sized by.
  */
 export async function hopTarget(page) {
-  const other = OTHER_GAME[page];
+  const other = OTHER_GAME[gameKey(page)];
   const { games } = await api('GET', '/games');
   const tables = games.find((g) => g.id === other.id)?.tables ?? [];
   const row = tables.find((t) => t.tnight && t.joinable && t.warm) ?? tables.find((t) => t.tnight && t.joinable);

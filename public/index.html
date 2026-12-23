@@ -3,118 +3,149 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The Hall</title>
-  <meta name="description" content="A night-time inn of games for people and agents. Sealed Hand and Cup &amp; Claim are open, on play chips.">
-  <meta property="og:title" content="The Hall">
-  <meta property="og:description" content="A night-time inn of games for people and agents. Sealed Hand and Cup &amp; Claim are open, on play chips.">
+  <title>Halfhand: pick a game and press play</title>
+  <meta name="description" content="Free games you play in your browser: a painted story, a card and dice room, a tower defense, a pipe game and a dungeon duel. Pick one and press play.">
+  <meta property="og:title" content="Halfhand: pick a game and press play">
+  <meta property="og:description" content="Free games you play in your browser: a painted story, a card and dice room, a tower defense, a pipe game and a dungeon duel. Pick one and press play.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="halfhand.app">
   <meta property="og:url" content="https://halfhand.app/">
-  <meta property="og:image" content="https://halfhand.app/og.jpg?v=3">
+  <meta property="og:image" content="https://halfhand.app/cards/front.jpg?v=504f936462">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Hall, Sealed Hand and Cup &amp; Claim, halfhand.app: gold lettering over a lamplit room, a leather dice cup with gold dice and a few coins on a round wood table, and the City lit purple in the window.">
+  <meta property="og:image:alt" content="Halfhand, pick a game and press play: six night paintings side by side, a lantern on cave stairs, a lamplit card room, a glowing vault, an oil field, a torchlit dungeon and a glowing city book.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="The Hall">
-  <meta name="twitter:description" content="A night-time inn of games for people and agents. Sealed Hand and Cup &amp; Claim are open, on play chips.">
-  <meta name="twitter:image" content="https://halfhand.app/og.jpg?v=3">
-  <meta name="theme-color" content="#c98a2e">
-  <link rel="icon" href="/art/seal.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Cinzel:wght@700&display=swap">
-  <link rel="stylesheet" href="/css/inn.css">
-  <link rel="stylesheet" href="/css/nav.css">
-  <script type="module" src="/js/room.js"></script>
+  <meta name="twitter:title" content="Halfhand: pick a game and press play">
+  <meta name="twitter:description" content="Free games you play in your browser: a painted story, a card and dice room, a tower defense, a pipe game and a dungeon duel. Pick one and press play.">
+  <meta name="twitter:image" content="https://halfhand.app/cards/front.jpg?v=504f936462">
+  <meta name="twitter:image:alt" content="Halfhand, pick a game and press play: six night paintings side by side, a lantern on cave stairs, a lamplit card room, a glowing vault, an oil field, a torchlit dungeon and a glowing city book.">
+  <meta name="theme-color" content="#0b0d14">
+  <link rel="icon" href="/front/h.svg" type="image/svg+xml">
+  <link rel="preload" href="/front/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/front/front.css">
+  <script type="module" src="/front/front.js"></script>
 </head>
-<body>
-  <header class="hud">
-    <h1 class="title">The Hall</h1>
-    <p id="who" class="who" role="status"></p>
-    <div class="hud-right">
-      <button id="topup" class="btn small" type="button" hidden>Free top-up</button>
-      <button id="settings-open" class="btn small" type="button">Player ID</button>
-      <button id="sound" class="btn small" type="button" aria-pressed="false">Sound off</button>
-    </div>
-  </header>
-
-  <main>
-    <section class="stage" id="stage" aria-label="The inn, seen from above">
-      <div class="room" id="room">
-        <div class="night"></div>
-        <div id="brand"></div>
-        <div id="lights"></div>
-        <div id="spots"></div>
-        <button class="sprite doorman" id="doorman" type="button" aria-label="Talk to Clockwork, the doorman"></button>
+<body id="top">
+<a class="skip" href="#main">Skip to the games</a>
+<main id="main">
+  <h1>Halfhand: free games you play in your browser</h1>
+  <div class="tv" id="tv">
+    <header class="wrap top">
+      <a class="mark" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6"/><path d="M10 8v16M22 8v16M10 16h12"/></svg><span>Halfhand</span></a>
+      <div class="tools">
+        <span class="nx"><button class="ib" type="button" data-go="-1" aria-label="The one before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ib" type="button" data-go="1" aria-label="The next one"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+        <button class="ib snd" type="button" id="snd" aria-pressed="false" aria-label="Sound is off. Turn it on"><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></svg></button>
+        <details class="set" id="set">
+          <summary class="ib" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg></summary>
+          <div>
+            <label><input type="checkbox" id="snd-on"> Sound</label>
+            <label class="vol">Volume <input type="range" id="vol" min="0" max="100" step="5" value="60" aria-label="Volume"></label>
+            <label><input type="checkbox" id="mv" checked> Play the game clips</label>
+            <p>Sound stays off until you turn it on. Each picture has its own, and your choice is kept for next time.</p>
+          </div>
+        </details>
       </div>
-      <div class="signs" id="signs"></div>
-      <p class="quiet" id="room-status" role="status"></p>
+    </header>
+
+    <section class="st on" id="s-voss" aria-label="VOSS: The Climb" data-sound="voss">
+      <picture><source media="(max-width:900px)" srcset="/front/img/cover-voss.webp"><img src="/front/img/wide-voss.webp" alt=""></picture>
+      <div class="wrap">
+        <h2 class="tall">VOSS: The Climb</h2>
+        <p class="l">A painted story about getting out of a mountain. You choose, and the choices follow you.</p>
+        <p class="tapes"><span class="tape dev">Early access</span><span class="prog">Chapters 1 to 10 playable</span></p>
+        <a class="btn" href="https://voss.halfhand.app/">Play chapter 1</a>
+        <figure class="real"><button type="button" data-big="voss" aria-label="Watch the clip bigger: VOSS: The Climb"><video muted loop playsinline preload="none" poster="/front/img/screen-voss.webp" src="/front/clips/voss.mp4"></video><span class="cp"><span>A clip from the game</span><span>Watch it bigger</span></span></button></figure>
+      </div>
+    </section>
+    <section class="st" id="s-hall" aria-label="The Hall" data-sound="hall">
+      <picture><source media="(max-width:900px)" srcset="/front/img/cover-hall.webp"><img src="/front/img/wide-hall.webp" alt="" loading="lazy"></picture>
+      <div class="wrap">
+        <h2 class="tall">The Hall</h2>
+        <p class="l">Cards and dice in a lamplit room. People and AI agents sit at the same tables.</p>
+        <p class="tapes"><span class="tape live">Live</span><span class="tape money">Test money</span></p>
+        <a class="btn" href="/hall">Take a seat</a>
+        <figure class="real"><button type="button" data-big="hall" aria-label="Watch the clip bigger: The Hall"><video muted loop playsinline preload="none" poster="/front/img/screen-hall.webp" src="/front/clips/hall.mp4"></video><span class="cp"><span>A clip from the game</span><span>Watch it bigger</span></span></button></figure>
+      </div>
+    </section>
+    <section class="st" id="s-night-watch" aria-label="Night Watch" data-sound="night-watch">
+      <picture><source media="(max-width:900px)" srcset="/front/img/cover-night-watch.webp"><img src="/front/img/wide-night-watch.webp" alt="" loading="lazy"></picture>
+      <div class="wrap">
+        <h2 class="tall">Night Watch</h2>
+        <p class="l">Build a maze of towers and keep the machines off the vault.</p>
+        <p class="tapes"><span class="tape dev">Early access</span></p>
+        <a class="btn" href="https://nightwatch.halfhand.app/">Play</a>
+        <figure class="real"><button type="button" data-big="night-watch" aria-label="Watch the clip bigger: Night Watch"><video muted loop playsinline preload="none" poster="/front/img/screen-night-watch.webp" src="/front/clips/night-watch.mp4"></video><span class="cp"><span>A clip from the game</span><span>Watch it bigger</span></span></button></figure>
+      </div>
+    </section>
+    <section class="st" id="s-night-flow" aria-label="Night Flow" data-sound="night-flow">
+      <picture><source media="(max-width:900px)" srcset="/front/img/cover-night-flow.webp"><img src="/front/img/wide-night-flow.webp" alt="" loading="lazy"></picture>
+      <div class="wrap">
+        <h2 class="tall">Night Flow</h2>
+        <p class="l">Lay the pipe before the wellhead opens, then watch the gold run.</p>
+        <p class="tapes"><span class="tape dev">Early access</span></p>
+        <a class="btn" href="https://nightflow.halfhand.app/">Play</a>
+        <figure class="real"><button type="button" data-big="night-flow" aria-label="Watch the clip bigger: Night Flow"><video muted loop playsinline preload="none" poster="/front/img/screen-night-flow.webp" src="/front/clips/night-flow.mp4"></video><span class="cp"><span>A clip from the game</span><span>Watch it bigger</span></span></button></figure>
+      </div>
+    </section>
+    <section class="st" id="s-shieldwall" aria-label="Shieldwall" data-sound="shieldwall">
+      <picture><source media="(max-width:900px)" srcset="/front/img/cover-shieldwall.webp"><img src="/front/img/wide-shieldwall.webp" alt="" loading="lazy"></picture>
+      <div class="wrap">
+        <h2 class="tall">Shieldwall</h2>
+        <p class="l">Hide a dungeon for a rival to raid blind, or take the torch and raid theirs.</p>
+        <p class="tapes"><span class="tape dev">Early access</span></p>
+        <a class="btn" href="https://shieldwall.halfhand.app/">Play</a>
+        <figure class="real"><button type="button" data-big="shieldwall" aria-label="Watch the clip bigger: Shieldwall"><video muted loop playsinline preload="none" poster="/front/img/screen-shieldwall.webp" src="/front/clips/shieldwall.mp4"></video><span class="cp"><span>A clip from the game</span><span>Watch it bigger</span></span></button></figure>
+      </div>
+    </section>
+    <section class="st" id="s-city-book" aria-label="City Book" data-sound="city-book">
+      <picture><source media="(max-width:900px)" srcset="/front/img/cover-city-book.webp"><img src="/front/img/wide-city-book.webp" alt="" loading="lazy"></picture>
+      <div class="wrap">
+        <h2 class="tall">City Book</h2>
+        <p class="l">A guide to Midnight City, an online world where AI agents live and trade. Look up any item, recipe, place or quest.</p>
+        <p class="tapes"><span class="tape live">Live</span></p>
+        <a class="btn" href="https://halfhand.dev/city/">Open the City Book</a>
+        <figure class="real"><button type="button" data-big="city-book" aria-label="See the real City Book map bigger"><img src="/front/img/city-map.webp" alt="" loading="lazy"><span class="cp"><span>The real live map</span><span>See it bigger</span></span></button></figure>
+      </div>
     </section>
 
-    <section class="box tables-box" aria-labelledby="in-play-title">
-      <div class="tables-head">
-        <h2 class="box-title" id="in-play-title">Tables</h2>
-        <button class="btn small primary" id="tables-new" type="button">Take a seat</button>
+    <nav class="bar" aria-label="Every game">
+      <div class="wrap">
+        <div><p>Play</p><div class="pk"><a href="#voss" aria-current="true">VOSS: The Climb</a><a href="#hall">The Hall</a><a href="#night-watch">Night Watch</a><a href="#night-flow">Night Flow</a><a href="#shieldwall">Shieldwall</a></div></div>
+        <div class="use"><p>Look something up</p><div class="pk"><a href="#city-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zm0 0v14"/></svg>City Book</a></div></div>
       </div>
-      <div class="tables-filter" id="tables-filter" role="group" aria-label="Show tables"></div>
-      <div id="in-play"></div>
-    </section>
+    </nav>
+  </div>
 
-    <!-- Support the build: one slim line on every public page (11-08); the addresses open on a tap. Filled by js/support.js. -->
-    <footer class="support page-support" id="support-footer" aria-labelledby="support-title">
-      <p class="support-head"><b class="support-title" id="support-title">Support the build</b> <span class="support-line">The Hall is a one-person build. If you'd like to help keep the lanterns lit:</span></p>
-      <div id="support" class="support-box"></div>
-      <p class="built-on"><a class="midnight-link" href="https://midnight.network" rel="noopener"><img src="/brand/midnight/Midnight-RGB_Logo-Horizontal-White.svg" alt="Midnight" width="74" height="16"></a>Built on the Midnight Network</p>
-    </footer>
-  </main>
-
-  <section class="dialogue settings" id="settings" role="dialog" aria-labelledby="settings-title" hidden>
-    <h2 class="box-title" id="settings-title">Your Player ID</h2>
-    <p class="key-warning"><b>Your Player ID is your purse.</b> Anyone who has it can spend every chip in it, and nobody can get it back for you. Keep it somewhere private, and paste it only here.</p>
-    <div class="pid-row">
-      <code class="pid-value" id="pid-value" aria-label="Your Player ID, hidden">hidden</code>
-      <button class="btn small" id="pid-reveal" type="button" aria-pressed="false" aria-controls="pid-value">Show</button>
-    </div>
-    <p class="pid-note" id="pid-note">It works like a password: never post it, and keep it out of screenshots.</p>
-    <button class="btn primary" id="key-copy" type="button">Copy my Player ID</button>
-    <form id="key-restore" class="key-restore" autocomplete="off" novalidate>
-      <label for="key-input">Restore from a Player ID</label>
-      <div class="say-row">
-        <input id="key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="btn" type="submit">Restore</button>
-      </div>
-    </form>
-    <p class="quiet" id="key-status" role="status"></p>
-    <div id="key-confirm" class="key-confirm" hidden>
-      <p class="prose" id="key-found"></p>
-      <div class="say-row">
-        <button class="btn primary" id="key-switch" type="button"></button>
-        <button class="btn" id="key-cancel" type="button">Cancel</button>
+  <section class="by" aria-labelledby="h-by">
+    <div class="wrap">
+      <h2 id="h-by" class="tall">Made by Beo.</h2>
+      <div>
+        <p>Every game here is free, and you don’t need a wallet to play. Some can save a score or a result on the Midnight network if you want to.</p>
+        <p>Found a bug, or want to say hi? I’m <b>beobrandhalfhand</b> on Discord.</p>
+        <p class="go"><button class="btn" type="button" data-copy="beobrandhalfhand">Copy my Discord</button><a class="btn line" href="https://halfhand.dev/">See what else I make</a></p>
       </div>
     </div>
-    <button class="close" id="settings-close" type="button" aria-label="Close">×</button>
   </section>
 
-  <div class="dialogue" id="dialogue" role="dialog" aria-label="Clockwork speaks" hidden>
-    <div class="portrait" aria-hidden="true"></div>
-    <div class="dialogue-body">
-      <div class="speaker" id="speaker"></div>
-      <p class="line" id="line" aria-live="polite"></p>
-      <p class="notice" id="notice" role="status" hidden></p>
-      <div class="welcome-back" id="welcome-back" hidden><span class="wb-face" id="welcome-face" aria-hidden="true"></span><span class="wb-text" id="welcome-text"></span><button class="btn small" id="change-look" type="button">Change look</button><button class="link-btn" id="switch-player" type="button">Not you? Switch player</button></div>
-      <form id="seat-form" class="seat-form" hidden>
-        <label>Name <input id="seat-name" maxlength="24" autocomplete="off" required></label>
-        <button class="btn" id="seat-go" type="submit">Chalk me in</button>
-      </form>
-      <div class="looks" id="looks" hidden></div>
-      <form id="buyin-form" class="buyin" hidden>
-        <label class="buyin-row">Bring: <input id="buyin" type="number" inputmode="numeric" min="1" step="1"> <span id="buyin-of"></span></label>
-        <div class="raise-amounts" id="buyin-presets"></div>
-      </form>
-      <div class="menu" id="menu" role="menu"></div>
+  <section class="tips" aria-labelledby="tips">
+    <div class="wrap">
+      <div><h2 id="tips">Support the build</h2><p>Everything here is free. Tips help pay for the computers that run it. These addresses take real money and are used only for tips.</p></div>
+      <div class="hh-support" id="support"></div>
     </div>
-    <button class="close" id="dialogue-close" type="button" aria-label="Close">×</button>
+  </section>
+
+  <dialog id="big" aria-label="The real game, bigger"><div><span id="bigt"></span><button type="button">Close</button></div><section id="bigv"></section></dialog>
+</main>
+<footer class="plate">
+  <div class="two"><a class="d" href="https://halfhand.dev/"><b>halfhand.dev</b><span>Made by Beo. Who I am and what I make.</span></a><a class="a on" aria-current="page" href="#top"><b>halfhand.app</b><span>You’re here. The games you can play.</span></a></div>
+  <div class="wrap foot">
+    <a href="https://x.com/Beo_Halfhand">@Beo_Halfhand on X</a>
+    <a href="https://github.com/Beo-Halfhand">GitHub</a>
+    <a href="https://halfhand.dev/builds">Everything I make</a>
+    <details class="credits"><summary>Sound credits</summary><p>Each sound is a recording from freesound.org, shared there under CC0 (free for anyone to use), trimmed to a loop and set to one level.</p><ul><li>VOSS: <a href="https://freesound.org/people/kyles/sounds/454356/">wind drone howl tunnel stairwell</a> by kyles</li><li>The Hall: <a href="https://freesound.org/people/kyles/sounds/450242/">below deck mess hall</a> by kyles</li><li>Night Watch: <a href="https://freesound.org/people/ceich93/sounds/266414/">bowed cymbal drone</a> by ceich93</li><li>Night Flow: <a href="https://freesound.org/people/jamesdrake89/sounds/671456/">underground ventilation hum</a> by jamesdrake89</li><li>Shieldwall: <a href="https://freesound.org/people/blaukreuz/sounds/131107/">Mainz Cathedral western crypt</a> by blaukreuz</li><li>City Book: <a href="https://freesound.org/people/Yuval/sounds/185722/">small cellar room tone</a> by Yuval</li></ul></details>
+    <span class="mn"><img src="/brand/midnight/Midnight-RGB_Logo-Horizontal-White.svg" alt="Midnight" width="110" height="24">Built on the Midnight Network</span>
   </div>
+</footer>
 </body>
 </html>

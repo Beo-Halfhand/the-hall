@@ -385,7 +385,7 @@ test('solo: one human against the house has no clock', () => {
   assert.equal(s.deadline, null);
 });
 
-test('solo: untouched for 30 minutes, the one seat stands up and the stack goes to the purse (The owner, 11-07), as at Sealed Hand', () => {
+test('solo: untouched for 30 minutes, the one seat stands up and the stack goes to the purse (Beo, 11-07), as at Sealed Hand', () => {
   const s = createTable({ lobbyMs: 0 });
   join(s, 'Ann', c);
   assert.equal(nextStandAt(s), 1000 + 30 * 60_000, 'the alarm knows when');

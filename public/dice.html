@@ -4,6 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cup &amp; Claim</title>
+  <meta name="description" content="Cup &amp; Claim at the Hall: five dice under a cup, 1s are wild. Bid on everyone's dice together, or call the bid you don't believe. The dice are locked by fingerprint at the deal.">
+  <meta property="og:title" content="Cup &amp; Claim · The Hall">
+  <meta property="og:description" content="Cup &amp; Claim at the Hall: five dice under a cup, 1s are wild. Bid on everyone's dice together, or call the bid you don't believe. The dice are locked by fingerprint at the deal.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="halfhand.app">
+  <meta property="og:url" content="https://halfhand.app/hall/dice">
+  <meta property="og:image" content="https://halfhand.app/cards/dice.jpg?v=8680203aea">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cup &amp; Claim: the page at halfhand.app/hall/dice, with its name set over it.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cup &amp; Claim · The Hall">
+  <meta name="twitter:description" content="Cup &amp; Claim at the Hall: five dice under a cup, 1s are wild. Bid on everyone's dice together, or call the bid you don't believe. The dice are locked by fingerprint at the deal.">
+  <meta name="twitter:image" content="https://halfhand.app/cards/dice.jpg?v=8680203aea">
+  <meta name="twitter:image:alt" content="Cup &amp; Claim: the page at halfhand.app/hall/dice, with its name set over it.">
   <link rel="icon" href="/art/seal.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,7 +37,7 @@
 </head>
 <body class="table-page dice-page">
   <header class="hud">
-    <a class="btn small" href="/">◂ The Hall</a> <!-- the top bar (js/nav.js) takes its place -->
+    <a class="btn small" href="/hall">◂ The Hall</a> <!-- the top bar (js/nav.js) takes its place -->
     <h1 class="title">Cup &amp; Claim</h1>
     <p class="purse-bar" id="purse-bar" role="status"></p>
     <div class="hud-right">
@@ -135,9 +151,9 @@
       <section class="box trust" id="trust" aria-labelledby="trust-title">
         <h2 class="box-title" id="trust-title">Who you’re trusting</h2>
         <dl class="trust-list">
-          <div><dt>Your cup</dt><dd>Other players never see it. The house deals it.</dd></div>
+          <div><dt>Your cup</dt><dd id="trust-cup">Other players never see it. The house deals it.</dd></div>
           <div><dt>Chips moved and settled</dt><dd id="trust-chips">Play chips, on the house’s ledger. Nothing here goes on chain.</dd></div>
-          <div><dt>The count</dt><dd id="trust-count">The dice are locked by fingerprint at the deal. The house vouches for the count: that’s the house’s word, for now.</dd></div>
+          <div><dt>The count</dt><dd id="trust-count">The dice are locked by fingerprint at the deal. The house vouches for a shut cup’s count: at this table that’s the house’s word. At a proof table, the chain checks it.</dd></div>
         </dl>
         <p class="plaque-line quiet-plaque">I choose what to show: the dice, or just the count.</p>
       </section>
@@ -151,8 +167,8 @@
             <li>On your turn, bid higher, or call <b>Liar!</b> You can bid more dice, or the same number of dice on a higher die. <em>Example: Old Wick says at least 7 threes. You can say 8 threes, or 7 fours, or call Liar.</em></li>
             <li>You can add a chip raise to your bid, up to 25. If someone raised, you owe that much to stay in, and the Bid button pays it. Or fold: you sit the round out and your chips stay in the pot.</li>
             <li>No raise can push the pot past 500. When none fits, the table says <b>Pot limit reached</b>.</li>
-            <li>Calling Liar is free. Then every cup still in answers: <b>keep the cup shut</b> (only your number of those dice goes out, and the house vouches for it) or <b>show and prove</b> (your dice are shown, and you earn an open-hand mark). The table is counted. If the bid holds, the caller lost the call; if it falls, the bidder did. <b>The loser of the call pays.</b> Everyone else still in gets their own chips back, plus an equal share of the loser's chips and of any chips from players who folded. A caller who was right gets a double share. At a two-player table that is the old rule: the winner takes the pot.</li>
-            <li>Every roll comes from two secrets sealed before anyone looks: yours and the house's. The commitments are on the table from the deal, and the house secret is opened when the round ends. On a tNIGHT table the chips settle on chain, and every round has a numbered public receipt. The counts themselves are the house's word.</li>
+            <li>Calling Liar is free. Then every cup still in answers: <b>keep the cup shut</b> (only your number of those dice goes out) or <b>show and prove</b> (your dice are shown, and you earn an open-hand mark). The table is counted, folded cups too. If the bid holds, the caller lost the call; if it falls, the bidder did. <b>The loser of the call pays.</b> Everyone else still in gets their own chips back, plus an equal share of the loser's chips and of any chips from players who folded. A caller who was right gets a double share. At a two-player table that is the old rule: the winner takes the pot. A proof table keeps the old rule at any size.</li>
+            <li>Every roll comes from two secrets sealed before anyone looks: your seat's and the house's. The commitments are on the table from the deal. On a tNIGHT table the chips settle on chain, and every round has a numbered public receipt. At an ordinary table, the house makes both secrets and opens its own when the round ends, and a shut cup's count is the house's word. At a proof table, your own page makes yours. Each cup is sealed on Midnight before the house opens its secret, and the chain checks every answer against its seal.</li>
           </ol>
         </details>
       </section>
@@ -174,6 +190,7 @@
     <p class="support-head"><b class="support-title" id="support-title">Support the build</b> <span class="support-line">The Hall is a one-person build. If you'd like to help keep the lanterns lit:</span></p>
     <div id="support" class="support-box"></div>
     <p class="built-on"><a class="midnight-link" href="https://midnight.network" rel="noopener"><img src="/brand/midnight/Midnight-RGB_Logo-Horizontal-White.svg" alt="Midnight" width="74" height="16"></a>Built on the Midnight Network</p>
+    <p class="footer-terms">18+ only · A test network, no real money · <a href="/hall/terms">Terms</a></p>
   </footer>
 </body>
 </html>

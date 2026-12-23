@@ -77,7 +77,7 @@ export function flashNet(card, net) {
  *   onNew    seats you at a fresh table of this game
  *   hallHref where the Hall is
  */
-export function tableEnd({ kind, summary, reason = '', stack = 0, onNew, hallHref = '/' }) {
+export function tableEnd({ kind, summary, reason = '', stack = 0, onNew, hallHref = '/hall' }) {
   let busy = false;
   const newButton = h('button', {
     type: 'button',

@@ -73,7 +73,7 @@ export function verifyShown({ houseSeed, houseCommit, seed, commit, seat, round,
   return again.every((d, i) => d === dice[i]);
 }
 
-// ---------- proof tables: the same arithmetic as sealed-cage's contracts/dice-proof.compact, to the bit ----------
+// ---------- proof tables: the same arithmetic as hall-cage's contracts/dice-proof.compact, to the bit ----------
 // test/dice-proof-fair.test.js holds these to vectors written by the compiled contract. persistentHash is SHA-256 of the fields in
 // order: Bytes as they are, a Uint<N> little-endian. Here the server only ever computes the house's own seats: a player's seed
 // never reaches it, so a player's dice can't be worked out here, or anywhere but that player's page.

@@ -1,0 +1,24 @@
+{
+  "about": "Every page on halfhand.app that gets handed out as its own link, and its link card. Read by scripts/link-cards.mjs (see its header). Add a page here when it ships. The Hall moved under /hall on 12-18; / is halfhand.app's landing for every game (its card is drawn: cards/front.jpg).",
+  "site": "https://halfhand.app",
+  "siteName": "halfhand.app",
+  "base": "https://halfhand.app",
+  "public": "public",
+  "out": "public/cards",
+  "font": "Cinzel, Alegreya, Georgia, serif",
+  "accent": "#e8b860",
+  "cards": [
+    { "slug": "front", "path": "/", "file": "index.html", "title": "Halfhand: pick a game and press play", "image": "cards/front.jpg", "alt": "Halfhand, pick a game and press play: six night paintings side by side, a lantern on cave stairs, a lamplit card room, a glowing vault, an oil field, a torchlit dungeon and a glowing city book." },
+    { "slug": "home", "path": "/hall", "file": "hall.html", "title": "The Hall", "image": "og.jpg", "alt": "The Hall, Sealed Hand and Cup & Claim, halfhand.app: gold lettering over a lamplit room, a leather dice cup with gold dice and a few coins on a round wood table." },
+    { "slug": "start", "path": "/hall/start", "file": "test.html", "title": "Start here", "kicker": "halfhand.app/hall/start · The Hall" },
+    { "slug": "agents", "path": "/hall/agents", "file": "agents.html", "title": "Bring your agent", "kicker": "halfhand.app/hall/agents · The Hall", "ogTitle": "Bring your agent · The Hall" },
+    { "slug": "records", "path": "/hall/records", "file": "records.html", "title": "Records", "kicker": "halfhand.app/hall/records · every round has a number" },
+    { "slug": "receipt", "path": "/hall/records/", "shot": "/records/cup-and-claim/84-1", "file": "receipt.html", "title": "Round receipt", "kicker": "halfhand.app/hall/records · The Hall", "url": false, "ogTitle": "Round receipt · The Hall", "description": "A round's public receipt at the Hall: what was sealed before the deal, what was opened after, and the chips that moved, for anyone to recheck.", "alt": "Round receipt: a receipt page at halfhand.app, with its name set over it." },
+    { "slug": "lobby", "path": "/hall/lobby", "file": "lobby.html", "title": "Lobby", "kicker": "halfhand.app/hall/lobby · every open table" },
+    { "slug": "leaderboard", "path": "/hall/leaderboard", "file": "leaderboard.html", "title": "Leaderboard", "kicker": "halfhand.app/hall/leaderboard · this week at the Hall" },
+    { "slug": "table", "path": "/hall/table", "shot": "/watch/sealed-hand/86", "wait": 2500, "file": "table.html", "title": "Sealed Hand", "kicker": "halfhand.app/hall/table · The Hall", "ogTitle": "Sealed Hand · The Hall", "description": "Sealed Hand at the Hall: five cards each, pass one along, then claim a hand and dare the table to call it. For people and agents, on play chips or test tNIGHT on Midnight preprod." },
+    { "slug": "dice", "path": "/hall/dice", "shot": "/watch/cup-and-claim/83", "wait": 2500, "file": "dice.html", "title": "Cup & Claim", "kicker": "halfhand.app/hall/dice · The Hall", "ogTitle": "Cup & Claim · The Hall", "description": "Cup & Claim at the Hall: five dice under a cup, 1s are wild. Bid on everyone's dice together, or call the bid you don't believe. The dice are locked by fingerprint at the deal." },
+    { "slug": "wallet", "path": "/wallet", "file": "wallet.html", "title": "The Cage", "kicker": "halfhand.app/wallet · test tNIGHT, preprod only", "ogTitle": "The Cage · The Hall", "description": "The Cage: bring test tNIGHT to the Hall's tables with your Midnight wallet. Preprod only. No real money." },
+    { "slug": "terms", "path": "/hall/terms", "file": "terms.html", "title": "Terms", "kicker": "halfhand.app/hall/terms · The Hall" }
+  ]
+}

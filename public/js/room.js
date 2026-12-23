@@ -449,7 +449,7 @@ const goToSeat = (seat) => go(`${seat.page}?id=${seat.tableId}`);
 /** "Sealed Hand, table 2": the game's name and the table's number from the Hall's list, or just the game when the list doesn't have it. */
 /** "Cup & Claim, table 2": the number comes from the Hall's list, or from the table itself (`n`) once it has left the list. */
 function tableLabel(gameId, tableId, n = null) {
-  const game = games.find((g) => g.id === gameId) ?? games.find((g) => g.page === gameId);
+  const game = games.find((g) => g.id === gameId) ?? games.find((g) => samePage(g.page, gameId));
   const table = game?.tables.find((t) => t.id === tableId);
   const number = table?.tnight ? table.table : table?.n ?? n; // a tNIGHT table goes by its cage number, the one on the receipts
   return `${game?.name ?? gameId}${number ? `, table ${number}` : ''}`;
@@ -627,6 +627,39 @@ function say(text, items, { form = false, look = false, buyin = false, told = nu
   }
   openSign = null;
   renderMenu(items, { form });
+  requestAnimationFrame(() => clearDoorman({ nudge: true }));
+}
+
+/**
+ * Tally is never behind his own words (fit-and-finish, 11-11: at 1440 x 900 the box stood right over him). Where the window
+ * has room beside him, the box opens just to his right, his speech; where it hasn't (a phone), the page moves up the few px
+ * that show him above it (only as he speaks, never against someone's own scrolling). Once the page scrolls him clear, the box is
+ * back in the middle, off the table list's buttons. Placement only: nothing here changes what the box says or does.
+ */
+function clearDoorman({ nudge = false } = {}) {
+  const box = $('dialogue');
+  const figure = $('doorman');
+  box.style.left = '';
+  box.style.transform = '';
+  box.style.width = '';
+  if (box.hidden || !figure) return;
+  const d = figure.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  if (!d.width || d.bottom <= b.top || d.top >= b.bottom || d.right <= b.left || d.left >= b.right) return; // not under it
+  const vw = document.documentElement.clientWidth;
+  // Clear of him, and of a sign beside him that the box would cut through (the Sealed Hand sign at 1440 x 900).
+  const beside = [...$('room').querySelectorAll('.plate')].map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width && r.bottom > b.top && r.top < b.bottom && r.left < d.right + 160 && r.right > d.left);
+  const left = Math.round(Math.max(d.right, ...beside.map((r) => r.right)) + 12);
+  const room = vw - left - 10;
+  if (room >= 560) {
+    box.style.left = `${left}px`;
+    box.style.transform = 'none';
+    box.style.width = `${Math.min(720, room)}px`;
+    return;
+  }
+  const up = Math.ceil(d.bottom + 8 - b.top);
+  if (nudge && up > 0 && d.top - up >= 0 && up <= 160) window.scrollBy({ top: up, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 /** The menu under the doorman's line. A pressed item goes busy, and the others wait, until what it started is over or the page has moved on. */
@@ -665,10 +698,10 @@ function showDoor() {
 // ---------- who are you (11-10) ----------
 // Before any door or table: no player saved here asks "New here, or bringing a Player ID?". New is a name, then an avatar; a Player ID is
 // pasted in the Player ID panel. A returning player is welcomed by name and face, with a way to switch; one with no avatar the server
-// accepts is asked for one right there (The owner's first tNIGHT run on live: a name and no avatar, and the seat was refused).
+// accepts is asked for one right there (Beo's first tNIGHT run on live: a name and no avatar, and the seat was refused).
 
 const acceptedLooks = () => (Array.isArray(hall?.avatars) ? hall.avatars : []);
-// A retired look (Clockwork) is asked about here too (11-10, the owner's full run: his was, and the picker only came at the seat). The seat's own check stays as a safety net.
+// A retired look (Clockwork) is asked about here too (11-10, Beo's full run: his was, and the picker only came at the seat). The seat's own check stays as a safety net.
 const hasValidLook = (player) => !!player && acceptedLooks().includes(player.avatar);
 let pendingName = '';
 let making = false;
@@ -850,7 +883,9 @@ async function switchMode(m) {
 }
 
 /** A game's API from its page: the Hall only ever stores the page, and each game answers for its own tables. */
-const apiOf = (page) => games.find((g) => g.page === page)?.api ?? (page === '/dice' ? '/dice-tables' : '/tables');
+// A page saved by this browser before the Hall moved under /hall (12-18) is '/dice' or '/table': compared without the prefix.
+const samePage = (a, b) => String(a ?? '').replace(/^\/hall(?=\/)/, '') === String(b ?? '').replace(/^\/hall(?=\/)/, '');
+const apiOf = (page) => games.find((g) => samePage(g.page, page))?.api ?? (samePage(page, '/dice') ? '/dice-tables' : '/tables');
 
 /**
  * What the table page left behind: the chips it sent to the purse, said once. Standing up is standing up: the Hall doesn't
@@ -1174,6 +1209,7 @@ async function start() {
   paintDoormanLook(); // Tally, at the door and in the portrait, from the first paint
   fit();
   window.addEventListener('resize', fit);
+  for (const type of ['resize', 'scroll']) window.addEventListener(type, () => requestAnimationFrame(() => clearDoorman()), { passive: true });
   try {
     hall = await hallComing;
     games = hall.games;
@@ -1185,7 +1221,7 @@ async function start() {
     await readLeft();
     renderInPlay();
     const wanted = games.find((g) => g.id === params.get('play')); // from the top bar's Games menu: sit down there, as Take a seat would, the way they play
-    if (asked || params.has('play') || params.has('player-id')) window.history.replaceState(null, '', '/');
+    if (asked || params.has('play') || params.has('player-id')) window.history.replaceState(null, '', '/hall');
     if (params.has('player-id')) settings.open(); // Menu → Player → Player ID, from another page
     if (wanted && wanted.status === 'live') {
       userOpened = true;

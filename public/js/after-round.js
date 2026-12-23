@@ -138,7 +138,7 @@ export function renderAfterRound(box, args) {
         session ? h('span', { class: 'ar-session', id: 'ar-session', text: session }) : null),
       h('div', { class: 'ar-standing' },
         mine ? h('span', { class: 'ar-place', id: 'ar-place' }, h('b', { text: ordinal(mine.rank) }), ` by stack, of ${table.length} at this table`) : null,
-        week ? h('a', { class: 'ar-week', id: 'ar-week', href: '/leaderboard', text: `#${week.rank} of ${week.players} this week` }) : null)),
+        week ? h('a', { class: 'ar-week', id: 'ar-week', href: '/hall/leaderboard', text: `#${week.rank} of ${week.players} this week` }) : null)),
     note ? h('p', { class: 'ar-note', text: note }) : null,
     broke && !closed ? h('p', { class: 'ar-broke', id: 'ar-broke', text: 'You’re out of chips. Fill up to 1,000 and play on, or leave. Nothing here closes on you.' }) : null,
     firstWin ? h('p', { class: 'ar-first-win', id: 'ar-first-win', text: FIRST_WIN_LINE }) : null,

@@ -1,4 +1,4 @@
-// A stand-in for the Mini's seal-anchor service, for tests and local runs: it long-polls the Worker's /anchor/queue with the
+// A stand-in for the seal-anchor service, for tests and local runs: it long-polls the Worker's /anchor/queue with the
 // test token and answers each seal as the real one does (started, proving, sent, then a result), without any chain.
 //   const svc = fakeAnchor({ base, token, delayMs: 3000, outcome: 'anchored' })   ... svc.stop()
 // outcome 'anchored' gives a made-up tx and block; 'failed' a failure; 'silent' takes the item and never answers.

@@ -1,5 +1,5 @@
 // The server, the player's page and the contract must agree on every hash and every die. These vectors are written by the compiled
-// contract's own pure circuits, in sealed-cage: scripts/dice-vectors.mjs, test/dice-vectors.json. A copy lives here.
+// contract's own pure circuits, in hall-cage: scripts/dice-vectors.mjs, test/dice-vectors.json. A copy lives here.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,4 +33,16 @@ test('the player\'s page\'s arithmetic matches the contract', async () => {
 test('1s count for every face on the player\'s page', () => {
   assert.deepEqual(countsOf([1, 1, 2, 5, 5]), { 2: 3, 3: 2, 4: 2, 5: 4, 6: 2 });
   assert.deepEqual(countsOf([1, 1, 1, 1, 1]), { 2: 5, 3: 5, 4: 5, 5: 5, 6: 5 });
+});
+
+// 11-12: the rule behind "dice proof offline", without a clock.
+import { houseVerdict, HOUSE_QUIET_MS } from '../src/platform/dice-house-rule.js';
+test('dice-house status: never seen, gone quiet, behind, and up', () => {
+  const now = 1_800_000_000_000;
+  assert.equal(houseVerdict(null, now).house, 'offline');
+  assert.equal(houseVerdict({ at: now - HOUSE_QUIET_MS - 1, health: 'synced' }, now).house, 'offline');
+  assert.match(houseVerdict({ at: now - HOUSE_QUIET_MS - 1, health: 'synced' }, now).why, /gone quiet/);
+  assert.equal(houseVerdict({ at: now - 5000, health: 'behind' }, now).house, 'offline');
+  assert.equal(houseVerdict({ at: now - 5000, health: 'synced' }, now).house, 'online');
+  assert.equal(houseVerdict({ at: now - 5000, health: null }, now).house, 'online', 'a dice-house that does not say is taken as up while it keeps asking');
 });

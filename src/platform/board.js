@@ -6,6 +6,10 @@
 //
 // The Directory stores   b:<week>:<playerId>  { name, avatar, kind, net, rounds, wins, last, seen }
 // where `seen` is the last few round ids, so a line sent twice (a retry after a lost answer) is counted once.
+//
+// Test players (11-14): WATCH_PLAYERS (a Worker secret) lists player ids, comma separated. Their rounds are never
+// added and never listed, so a daily automated play-through never shows on the board. Ids aren't secret: a player id only
+// names a purse, and the purse needs its token.
 
 import { fail, json } from './http.js';
 import { verifyPlayer } from './chips.js';
@@ -89,11 +93,15 @@ export async function flushBoard(env, s) {
 
 const keyOf = (week, playerId) => `b:${week}:${playerId}`;
 
-export async function boardAdd(storage, { lines, at }) {
+/** The player ids the board leaves out (WATCH_PLAYERS: comma or space separated, 64 hex each). Anything else in it is ignored. */
+export const hiddenPlayers = (env) => new Set(String(env?.WATCH_PLAYERS ?? '').toLowerCase().split(/[\s,]+/).filter((id) => /^[0-9a-f]{64}$/.test(id)));
+
+export async function boardAdd(storage, { lines, at }, hidden = new Set()) {
   if (!Array.isArray(lines)) return fail(400, 'bad_lines', 'lines is a list.');
   const week = weekOf(Number.isFinite(at) ? at : Date.now()).key;
   for (const line of lines.slice(0, QUEUE_MAX)) {
     if (!/^[0-9a-f]{64}$/.test(line?.playerId ?? '') || !Number.isInteger(line.net) || typeof line.id !== 'string') continue;
+    if (hidden.has(line.playerId)) continue; // a test player: never on the board
     const key = keyOf(week, line.playerId);
     const row = (await storage.get(key)) ?? { net: 0, rounds: 0, wins: 0, seen: [] };
     if (row.seen.includes(line.id)) continue;
@@ -108,8 +116,8 @@ export async function boardAdd(storage, { lines, at }) {
 }
 
 /** The week's table: best net first, then more rounds won, then whoever got there first. Ranks are shared on a full tie. */
-export async function boardList(storage, { week, playerId = null }) {
-  const rows = [...(await storage.list({ prefix: `b:${week}:` }))].map(([key, r]) => ({ playerId: key.slice(key.lastIndexOf(':') + 1), ...r }));
+export async function boardList(storage, { week, playerId = null }, hidden = new Set()) {
+  const rows = [...(await storage.list({ prefix: `b:${week}:` }))].map(([key, r]) => ({ playerId: key.slice(key.lastIndexOf(':') + 1), ...r })).filter((r) => !hidden.has(r.playerId));
   rows.sort((a, b) => b.net - a.net || b.wins - a.wins || a.last - b.last);
   let rank = 0;
   const ranked = rows.map((r, i) => {

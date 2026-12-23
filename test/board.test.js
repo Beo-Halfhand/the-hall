@@ -89,3 +89,26 @@ test('Fill up never moves the board: only round nets count, so a refilled player
   assert.deepEqual(rows.map((r) => [r.name, r.net]), [['Bo', 5], ['Ann', -985]]);
   assert.ok(rows.every((r) => !('chips' in r) && !('stack' in r)), 'the board carries no stack');
 });
+
+test('WATCH_PLAYERS: a test player is never added and never listed; others are untouched', async () => {
+  const { hiddenPlayers } = await import('../src/platform/board.js');
+  const hidden = hiddenPlayers({ WATCH_PLAYERS: ` ${P('c').toUpperCase()}, not-an-id ,${P('d')}` });
+  assert.deepEqual([...hidden].sort(), [P('c'), P('d')]);
+  assert.equal(hiddenPlayers({}).size, 0);
+  const storage = memoryStorage();
+  const at = Date.parse('2026-11-06T00:13:00Z');
+  const week = weekOf(at).key;
+  await boardAdd(storage, { at, lines: [
+    { id: 't1:1', playerId: P('a'), name: 'Ann', kind: 'human', net: 4 },
+    { id: 't1:1', playerId: P('c'), name: 'test-player', kind: 'human', net: 9 },
+  ] }, hidden);
+  assert.equal(await storage.get(`b:${week}:${P('c')}`), undefined, 'the test player is not stored');
+  // A row stored before the id was listed is left out of the list too.
+  await storage.put(`b:${week}:${P('d')}`, { name: 'old test', kind: 'human', net: 50, rounds: 1, wins: 1, seen: ['x'], last: at });
+  const listed = await body(await boardList(storage, { week, playerId: P('d') }, hidden));
+  assert.equal(listed.players, 1);
+  assert.deepEqual(listed.rows.map((r) => r.name), ['Ann']);
+  assert.equal(listed.you, null, 'a hidden player gets no row of their own either');
+  const all = await body(await boardList(storage, { week }));
+  assert.equal(all.players, 2, 'without the list, the old row would show');
+});

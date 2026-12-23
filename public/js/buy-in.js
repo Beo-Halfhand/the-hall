@@ -3,11 +3,12 @@
 // session's window; the page hears `onSeated(token)` when the judge has seated the player.
 
 import * as cage from './cage-session.js';
+import { askTerms, termsAccepted } from './terms-notice.js';
 import { TILES, WHOLE_CHIP, buyPlan, cashPlan, fmtNight, handsFor, roughSeconds, roughTime, sentence } from './wallet-core.js';
 
 const DEFAULT_ANTE = 5; // the Hall's tables' ante, for the door's tiles
 const OTHER_WALLET_MS = 5000; // how long a click on one wallet keeps the other one off
-const WALLET_TIP = '1AM is the tested wallet here: tested end to end on Preprod. Lace is not yet working here since Preprod moved to Ledger 9; use 1AM until it is.'; // the tester's note on the wallet step (11-08 pass, #13, #15)
+const WALLET_TIP = '1AM is the tested wallet here: tested end to end on Preprod. Lace 2.5.1 can’t register tDUST on Preprod since the ledger 9 upgrade (a Lace bug). Use 1AM for now.'; // the tester's note on the wallet step (11-08 pass, #13, #15)
 const h = (tag, props = {}, ...children) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -34,7 +35,7 @@ export function mountPicker(root) {
       const clicked = !!state.connecting && !state.address && waited < OTHER_WALLET_MS; // a click waits on its wallet a few seconds; a reconnect on load never locks the picker
       const busy = clicked && state.pendingId === wallet.id;
       const note = !wallet.compatible ? `Can’t be used: connector ${wallet.apiVersion ?? 'unknown'}, and this page needs version 4. Update ${wallet.name}.`
-        : busy ? `Waiting for ${wallet.name}` : clicked ? 'Waiting on the other wallet first' : `${wallet.is1am ? 'Tested · recommended · fastest' : wallet.isLace ? 'Works, but can be fussy' : 'Not tested here yet'}${wallet.id === cage.chosen() ? ' · last used' : ''} · connector ${wallet.apiVersion}`;
+        : busy ? `Waiting for ${wallet.name}` : clicked ? 'Waiting on the other wallet first' : `${wallet.is1am ? 'Tested · recommended · fastest' : wallet.isLace ? 'Lace 2.5.1 can’t register tDUST on Preprod since the ledger 9 upgrade (a Lace bug). Use 1AM for now' : 'Not tested here yet'}${wallet.id === cage.chosen() ? ' · last used' : ''} · connector ${wallet.apiVersion}`;
       let icon = h('span', { class: 'wallet-icon wallet-initial', text: wallet.name[0] });
       if (wallet.icon) { icon = h('img', { class: 'wallet-icon', alt: '', src: wallet.icon }); icon.addEventListener('error', () => icon.replaceWith(h('span', { class: 'wallet-icon wallet-initial', text: wallet.name[0] }))); }
       return h('button', {
@@ -267,6 +268,8 @@ export function mountBuyIn(root, { table = null, tableId = null, game = null, to
       paint();
       return;
     }
+    // Once per browser, before the first tNIGHT deposit: 18 or older, a test network, no value, own risk (terms-notice.js).
+    if (planFor(pick.amount ?? 0n).moves.some((m) => m.kind === 'deposit') && !termsAccepted() && !(await askTerms())) { paint(); return; }
     const result = await cage.buyIn({ amount: pick.amount, table, tableId, game, name: typedName(), avatar: avatar(), topup, button: el.button, status });
     if (result === 'done') { pick.picked = false; onDone(); } else if (result === 'hall') onHall(); else if (typeof result === 'string') onSeated(result);
     paint();

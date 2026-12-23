@@ -39,7 +39,7 @@ async function seat(game, options, { buyin = null, chips = 5000, test = {} } = {
   const page = await context.newPage();
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(`pageerror: ${e.message}`));
-  await page.goto(BASE);
+  await page.goto(`${BASE}/hall`);
   await page.evaluate((t) => localStorage.setItem('hall.player', t), player.token);
   await page.goto(`${BASE}${game.page}?id=${made.id}&join=1${buyin ? `&buyin=${buyin}` : ''}`);
   await page.waitForFunction(() => document.getElementById('join-box')?.hidden !== false || document.getElementById('purse-bar')?.textContent, null, { timeout: 20_000 });

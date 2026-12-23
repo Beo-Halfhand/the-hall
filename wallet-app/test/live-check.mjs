@@ -1,11 +1,11 @@
 // Runs the real bundle in headless Chrome under the page's real CSP, with a pretend Lace. Reads the cage from preprod and
 // proves through the proof server on this machine. Lace's balance and submit are stubbed to refuse, so nothing can be sent.
 // Run by hand: node wallet-app/test/live-check.mjs   (needs sealed-cage installed, its endpoints file, and localhost:6300)
-// Endpoints come from sealed-cage's loader and go to the page in memory. They're never printed, logged or written.
+// Endpoints come from hall-cage's loader and go to the page in memory. They're never printed, logged or written.
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 

@@ -5,6 +5,7 @@ import { directoryStub } from './directory.js';
 import { bearer, fail, json, sha256 } from './http.js';
 import { GAMES } from '../registry.js';
 import { agentTnightOn } from './agent-settings.js';
+import { noteHouse } from './dice-house-status.js';
 
 const OPS = new Set(['verified', 'house', 'settled', 'released', 'standing', 'clock', 'seated', 'step', 'dead', 'alert', 'stop']);
 const MAX_BODY = 16_384;
@@ -37,7 +38,7 @@ async function diceProofRoute(request, env, parts) {
   if (env.DICE_PROOF !== 'on' || !env.DICE_HOUSE_TOKEN) return fail(404, 'not_found', 'No such route. GET /api lists them.');
   if (!(await sameToken(bearer(request), env.DICE_HOUSE_TOKEN))) return fail(401, 'bad_token', 'Not dice-house.');
   if (parts.length === 2 && request.method === 'GET') {
-    const list = await (await directoryStub(env).fetch('https://directory/cage/list')).json();
+    const [list] = await Promise.all([directoryStub(env).fetch('https://directory/cage/list').then((r) => r.json()), noteHouse(env, new URL(request.url).searchParams.get('health'))]);
     const ids = list.tables.filter((id) => list.games?.[id] === 'cup-and-claim');
     const rows = await Promise.all(ids.map(async (id) => {
       const res = await stubFor(env, id, 'cup-and-claim').fetch(new Request('https://table/judge/proof-work'));

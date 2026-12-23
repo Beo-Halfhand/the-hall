@@ -1,4 +1,4 @@
-// Who are you (11-10, after the owner's first tNIGHT run on live: a name, no avatar the server accepts, and the seat was refused):
+// Who are you (11-10, after Beo's first tNIGHT run on live: a name, no avatar the server accepts, and the seat was refused):
 //  - no player saved here: "New here, or bringing a Player ID?" before anything else: New is a name then an avatar; a Player ID is pasted
 //  - a returning player: "Welcome back, <name>" with their face and "Not you? Switch player"
 //  - a returning player with no avatar the server accepts: asked for one right there
@@ -50,7 +50,7 @@ for (const [options, size] of SIZES) {
 
     test(`new, ${size}, ${door}: the question first, then a name, then an avatar; the player is made with both`, { timeout: 60_000 }, async () => {
       const { context, page } = await session(options);
-      await page.goto(base);
+      await page.goto(`${base}/hall`);
       await page.waitForFunction((q) => document.getElementById('line').textContent === q, WHO);
       assert.deepEqual(await menuIds(page), ['who-new', 'who-restore'], 'no way to play, no door, no table before one is done');
       assert.equal(await page.$eval('#seat-form', (f) => f.hidden), true);
@@ -83,7 +83,7 @@ for (const [options, size] of SIZES) {
     test(`restore, ${size}, ${door}: Bringing a Player ID opens the panel; the ID is checked, then the Hall welcomes them back by name`, { timeout: 60_000 }, async () => {
       const saved = await post(base, '/players', { name: `Keeper ${size[0]}${tn ? 'N' : 'C'}`, avatar: 'knight' });
       const { context, page } = await session(options);
-      await page.goto(base);
+      await page.goto(`${base}/hall`);
       await page.waitForSelector('#menu [data-id="who-restore"]');
       await tap(page, '#menu [data-id="who-restore"]');
       await page.waitForSelector('#settings:not([hidden])');
@@ -107,7 +107,7 @@ for (const [options, size] of SIZES) {
       const saved = await post(base, '/players', { name: `Back ${size[0]}${tn ? 'N' : 'C'}`, avatar: 'ranger' });
       const { context, page } = await session(options);
       await page.addInitScript(([t, m]) => { localStorage.setItem('hall.player', t); if (m) localStorage.setItem('hall.mode', 'chips'); }, [saved.token, tn]);
-      await page.goto(base);
+      await page.goto(`${base}/hall`);
       await page.waitForSelector('#menu [data-id="seat"]');
       assert.notEqual(await line(page), WHO, 'a saved player is not asked who they are');
       assert.equal(await page.isVisible('#welcome-back'), true);
@@ -141,7 +141,7 @@ for (const [options, size] of SIZES) {
       assert.equal((await me(base, saved.token)).avatar, 'wizard');
       const { context, page } = await session(options);
       await page.addInitScript((t) => localStorage.setItem('hall.player', t), saved.token);
-      await page.goto(base);
+      await page.goto(`${base}/hall`);
       await page.waitForSelector('#looks:not([hidden])');
       assert.equal((await line(page)).trim(), 'Pick an avatar before you sit down.');
       assert.equal((await page.textContent('#welcome-text')).trim(), `Welcome back, ${saved.name}`, 'at the welcome card');
@@ -159,7 +159,7 @@ for (const [options, size] of SIZES) {
   }
 }
 
-// ---------- 11-10, the owner's full run: a retired look is asked about at the door; Change look on the card and in Menu → Player ----------
+// ---------- 11-10, Beo's full run: a retired look is asked about at the door; Change look on the card and in Menu → Player ----------
 
 const openPlayerMenu = async (page) => {
   if (await page.isVisible('.nav-burger')) await tap(page, '.nav-burger');
@@ -178,7 +178,7 @@ for (const [options, size] of SIZES) {
       assert.equal((await me(base, saved.token)).avatar, 'clockwork');
       const { context, page } = await session(options);
       await page.addInitScript(([t, m]) => { localStorage.setItem('hall.player', t); if (m) localStorage.setItem('hall.mode', 'chips'); }, [saved.token, tn]);
-      await page.goto(base);
+      await page.goto(`${base}/hall`);
       await page.waitForSelector('#looks:not([hidden])');
       assert.equal((await line(page)).trim(), 'Your look has been retired: pick a new one.');
       assert.equal(await page.isVisible('#welcome-back'), true, 'at the welcome card');
@@ -205,7 +205,7 @@ for (const [options, size] of SIZES) {
       const saved = await post(base, '/players', { name: `Face ${size[0]}${tn ? 'N' : 'C'}`, avatar: 'ranger' });
       const { context, page } = await session(options);
       await page.addInitScript(([t, m]) => { localStorage.setItem('hall.player', t); if (m) localStorage.setItem('hall.mode', 'chips'); }, [saved.token, tn]);
-      await page.goto(base);
+      await page.goto(`${base}/hall`);
       await page.waitForSelector('#menu [data-id="seat"]');
       assert.equal((await page.textContent('#change-look')).trim(), 'Change look');
       assert.ok(await noSideScroll(page));
@@ -252,7 +252,7 @@ test('Menu → Player from another page: Change look saves the same player; Play
     const saved = await post(CHIPS, '/players', { name: `Away ${size[0]}`, avatar: 'mage' });
     const { context, page } = await session(options);
     await page.addInitScript((t) => { localStorage.setItem('hall.player', t); localStorage.setItem('hall.guide.seen', '1'); }, saved.token);
-    await page.goto(`${CHIPS}/lobby`);
+    await page.goto(`${CHIPS}/hall/lobby`);
     await openPlayerMenu(page);
     await tap(page, '#nav-change-look');
     await page.waitForSelector('#look-ask');
@@ -263,7 +263,7 @@ test('Menu → Player from another page: Change look saves the same player; Play
     assert.equal((await me(CHIPS, saved.token)).avatar, 'dwarf', size);
     await openPlayerMenu(page);
     await tap(page, '#nav-player-id');
-    await page.waitForURL(`${CHIPS}/`);
+    await page.waitForURL(`${CHIPS}/hall`);
     await page.waitForSelector('#settings:not([hidden])');
     assert.equal(await page.textContent('#pid-value'), `${saved.token.length}-character ID, hidden`);
     assert.deepEqual(page.errors, []);

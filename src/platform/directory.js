@@ -4,7 +4,7 @@
 import { addSample, goodTiming, medianOf } from './timings.js';
 import { DurableObject } from 'cloudflare:workers';
 import { json } from './http.js';
-import { boardAdd, boardList } from './board.js';
+import { boardAdd, boardList, hiddenPlayers } from './board.js';
 import { noteOpened, pickTable, tableBinding } from './lobby-pick.js';
 import { agentStore } from './agent-settings.js';
 import { listClosures, logClosure } from './closures.js';
@@ -19,11 +19,13 @@ export class Directory extends DurableObject {
     if (pathname === '/list') return this.list();
     if (pathname === '/closures') return this.closures(await request.json());
     if (pathname === '/lobby/open') return this.lobbyOpen(await request.json());
-    if (pathname === '/board/add') return boardAdd(this.ctx.storage, await request.json());
-    if (pathname === '/board/list') return boardList(this.ctx.storage, await request.json());
+    if (pathname === '/board/add') return boardAdd(this.ctx.storage, await request.json(), hiddenPlayers(this.env));
+    if (pathname === '/board/list') return boardList(this.ctx.storage, await request.json(), hiddenPlayers(this.env));
     if (pathname === '/cage/new') return this.cageNew(await request.json());
     if (pathname.startsWith('/door/')) return this.door(pathname.slice(6), request);
     if (pathname.startsWith('/agent/')) return agentStore(this.ctx.storage, pathname.slice(7), request.method === 'POST' ? await request.json() : {});
+    if (pathname === '/house/seen') return this.houseSeen(await request.json());
+    if (pathname === '/house/status') return json(this.house ?? (this.house = (await this.ctx.storage.get('house:seen')) ?? null) ?? {});
     if (pathname === '/cage/list') {
       const games = Object.fromEntries([...(await this.ctx.storage.list({ prefix: 'cage:game:' }))].map(([key, game]) => [key.slice(10), game]));
       return json({ tables: [...(await this.ctx.storage.list({ prefix: 'cage:t:' })).keys()].map((key) => key.slice(7)), games });
@@ -35,6 +37,15 @@ export class Directory extends DurableObject {
       return json({ ok: true });
     }
     return json({ error: 'not_found' }, 404);
+  }
+
+  /** dice-house's last poll (see dice-house-status.js): kept in memory, and stored at most once a minute or when its health changes. */
+  async houseSeen({ health }) {
+    const now = Date.now();
+    const before = this.house ?? (await this.ctx.storage.get('house:seen'));
+    this.house = { at: now, health: health ?? null };
+    if (!before || before.health !== this.house.health || now - (this.houseStoredAt ?? 0) > 60_000) { this.houseStoredAt = now; await this.ctx.storage.put('house:seen', this.house); }
+    return json({ ok: true });
   }
 
   /** Sessions at the door, by the hash of their token. Pending ones are for the judge; a verified one lasts until it expires. */

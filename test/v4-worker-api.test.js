@@ -25,7 +25,7 @@ async function call(method, path, { body, token } = {}) {
 const judge = (op, id, body) => call('POST', `/judge/tables/${id}/${op}`, { token: JUDGE, body });
 const work = async (id) => (await call('GET', '/judge/tables', { token: JUDGE })).body.tables.find((t) => t.id === id);
 const newTable = async (extra = {}) => (await call('POST', '/tables', { body: { tnight: true, lobbySeconds: 0, stakes: { ante: 5, potLimit: 500 }, test: { rng: 42, roundGapMs: 200 }, ...extra } })).body;
-async function door(cageId = A, name = 'The owner') {
+async function door(cageId = A, name = 'Beo') {
   const d = await call('POST', '/door', { body: { cageId, payout: 'c'.repeat(64), expires: Math.floor(Date.now() / 1000) + 3600, verifyingKey: 'vk', signature: 'sig', name, kind: 'human' } });
   const { doors } = (await call('GET', '/judge/tables', { token: JUDGE })).body;
   const row = doors.find((x) => x.status === 'pending' && x.cageId === cageId);

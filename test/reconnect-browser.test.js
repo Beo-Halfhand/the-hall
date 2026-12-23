@@ -58,7 +58,7 @@ async function pageFor(s, G, { context = null, viewport = { width: 1280, height:
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/hall`);
   await page.evaluate(([p, id, t]) => { localStorage.setItem('hall.player', p); if (t) localStorage.setItem(`hall.seat.${id}`, t); }, [s.A.token, s.id, s.sa.token]);
   await page.goto(`${BASE}${G.page}?id=${s.id}`);
   await page.waitForSelector('#leave:not([hidden])', { timeout: 20000 });
@@ -82,7 +82,7 @@ test('the banner\'s words, by state', () => {
 test('a poll that set out before the connection was lost never says "Back in" (11-10: one in flight as the browser went offline did)', { timeout: 30000 }, async () => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/hall`);
   const seen = await page.evaluate(async () => {
     const { mountConnection } = await import('/js/connection.js');
     const conn = mountConnection({ noun: 'cards' });
@@ -170,7 +170,7 @@ for (const G of GAMES) {
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, serviceWorkers: 'block' });
     await ctx2.addInitScript(() => { try { localStorage.setItem('hall.dealShow', 'off'); localStorage.setItem('hall.guide.seen', '1'); } catch { /* off */ } });
     const second = await ctx2.newPage();
-    await second.goto(`${BASE}/`);
+    await second.goto(`${BASE}/hall`);
     await second.evaluate((p) => localStorage.setItem('hall.player', p), s.A.token); // the Player ID, restored on the second device
     await second.goto(`${BASE}${G.page}?id=${s.id}`);
     await second.waitForSelector('#leave:not([hidden])', { timeout: 20000 });

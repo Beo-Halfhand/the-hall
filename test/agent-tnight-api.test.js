@@ -37,6 +37,9 @@ const setting = (over = {}) => ({ cageId: A, agent: AGENT, limit: '1000', signed
 
 test('on with tNIGHT, off with AGENT_TNIGHT=off: the Hall says which, and the routes follow', async () => {
   assert.equal((await call('GET', '/hall')).body.features.agentTnight, true);
+  const hall = (await call('GET', '/hall')).body; // an agent reading the menu hears what the room shows: tNIGHT on, not "coming soon"
+  assert.equal(hall.features.tnight, true);
+  assert.deepEqual(hall.menu.find((m) => m.id === 'tnight'), { id: 'tnight', label: 'Play with tNIGHT', available: true });
   assert.equal((await call('GET', '/hall', { port: OFF_AGENTS })).body.features.agentTnight, false);
   assert.equal((await call('GET', '/agent-settings', { port: OFF_AGENTS })).status, 404);
   const info = (await call('GET', '/agent-settings')).body;

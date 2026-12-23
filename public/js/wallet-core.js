@@ -117,6 +117,68 @@ export function isWalletRestarted(error) {
   return /was shut ?down|has been shut ?down|can no longer be used|message port closed|port (is )?closed|object has been destroyed/.test(text);
 }
 
+// ---------- who proves ----------
+
+/** Where the page proves when the wallet names no prover (the default of Midnight's proof server). */
+export const DEFAULT_PROVER = 'http://localhost:6300';
+
+/** A prover on this computer: plain http on localhost or 127.0.0.1, on 6300, the proof server's port. The wallet page's CSP allows only these. */
+export function isLocalProver(uri) {
+  try {
+    const u = new URL(uri);
+    return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1') && u.port === '6300' && !u.username && !u.password && (u.pathname === '/' || u.pathname === '');
+  } catch { return false; }
+}
+
+/**
+ * Who makes a transaction's proofs, chosen per wallet (11-12). A wallet with getProvingProvider proves for the page (1AM): that path is as it
+ * was. A wallet without it (Lace before it shipped the method; see the Midnight forum, "Lace wallet doesn't implement getProvingProvider") gets
+ * Midnight's own workaround: the page proves over HTTP on the proof server the wallet names in getConfiguration().proverServerUri, or on
+ * localhost:6300 when it names none. Only a prover on this computer: the proof's inputs carry the player key, and this page never sends that
+ * to a server somewhere else. `config` is getConfiguration()'s answer, or null when it wasn't needed.
+ * Returns { path: 'wallet' } | { path: 'http', uri, named } | { path: 'refuse', uri, why }.
+ */
+export function proverChoice(api, config, wallet = 'Your wallet') {
+  if (typeof api?.getProvingProvider === 'function') return { path: 'wallet' };
+  const named = typeof config?.proverServerUri === 'string' && config.proverServerUri.trim() ? config.proverServerUri.trim() : null;
+  const uri = (named ?? DEFAULT_PROVER).replace(/\/+$/, '');
+  if (!isLocalProver(uri)) {
+    return { path: 'refuse', uri, why: `${wallet} can’t prove for a page, and the proof server it names (${hostOf(uri)}) isn’t the proof server on this computer at port 6300. The proof would carry your player key, so this page sends it only to http://localhost:6300. Choose that proof server in ${wallet}’s settings, or use 1AM.` };
+  }
+  return { path: 'http', uri, named: !!named };
+}
+
+// ---------- one connect request per wallet ----------
+
+/** How long a connect() to 1AM is shared by a second click (pass #24), and how long a request in a wallet's own window is waited on (11-12). */
+export const ONE_AM_SHARE_MS = 20000;
+export const APPROVAL_PATIENCE_MS = 3 * 60 * 1000;
+
+/**
+ * Whether a new click (or Try again) should wait on the connect() already pending for this wallet instead of calling connect() again.
+ * 1AM: shared while under 20 s, as before. Any other wallet (Lace): shared while its request is open, up to 3 minutes, because each connect()
+ * is a new access request in a new window. `fresh` (a fresh link after a restart) never shares. `pending` is { id, at } or null.
+ */
+export function sharesPending(pending, wallet, now, { fresh = false } = {}) {
+  if (fresh || !pending || pending.id !== wallet.id) return false;
+  const age = now - pending.at;
+  return wallet.is1am ? age < ONE_AM_SHARE_MS : age < APPROVAL_PATIENCE_MS;
+}
+
+// ---------- the connector's own errors ----------
+
+/** The DApp Connector's codes (docs.midnight.network, DApp connector errors). */
+export const CONNECTOR_CODES = ['Disconnected', 'InternalError', 'InvalidRequest', 'PermissionRejected', 'Rejected'];
+
+/** The connector's error code on this error, its cause, or in its words ("code Rejected"), or null. */
+export function connectorCode(err) {
+  for (let x = err, depth = 0; x && depth < 4; x = x.cause ?? x.error, depth += 1) {
+    if (typeof x === 'object' && CONNECTOR_CODES.includes(x.code)) return x.code;
+  }
+  const m = /\bcode:? ?(Disconnected|InternalError|InvalidRequest|PermissionRejected|Rejected)\b/.exec(String(err?.message ?? err ?? ''));
+  return m ? m[1] : null;
+}
+
 /**
  * Rejects if a wallet hasn't answered in time. A wallet whose background has gone, as after turning the extension off and
  * on, can simply never answer. Whatever it's still doing carries on.
@@ -321,7 +383,7 @@ export function roughTime(secs) {
 const KEY_PRIVATE = 'your player key, which stays between this browser and your wallet’s prover';
 const JUDGE_PRIVATE = 'your player key, which this one never touched';
 const HAND = 'and nothing about what you’re dealt was in it';
-/** One entry per thing that lands on chain for a player. What's public here is what the contract writes or the transaction carries: see sealed-cage's `disclose` calls. */
+/** One entry per thing that lands on chain for a player. What's public here is what the contract writes or the transaction carries: see hall-cage's `disclose` calls. */
 export const ACTIONS = {
   deposit: { noun: 'deposit', title: 'Deposit', says: `Public: the amount, your wallet’s address, your player id, and your permit’s cap and end time. Private: ${KEY_PRIVATE}.` },
   sit: { noun: 'seat', title: 'Seat', says: `Public: your player id, the table and the amount at risk. Private: ${KEY_PRIVATE}, ${HAND}.` },
@@ -429,6 +491,36 @@ export function explainTrouble(err, { wallet = 'Your wallet', during = 'answer',
   // its own last transaction. Nothing was spent. cage-session waits 20 s and tries once by itself; this is for when that try fails too (11-07).
   if (/custom error: 170/.test(text)) {
     return { ...base, kind: 'stale-dust', title: 'Your wallet was a step behind the chain', what: `${wallet} built the transaction from a DUST note it had already spent, so the chain refused it. Nothing was spent.`, cause: `${wallet} hadn’t caught up with its own last transaction yet.`, todo: 'Wait a few seconds, then Try again.' };
+  }
+  // The connector's own codes, each with what it means and what to do (DApp connector errors, 11-12). They come before any guess from the
+  // wallet's words, so the code decides the headline. Disconnected is left to isSessionLost below; a network refusal falls through to the network words.
+  const code = connectorCode(err);
+  if (code === 'PermissionRejected') {
+    return { ...base, kind: 'blocked', retry: false, title: `${wallet} is blocking this site`, what: `${wallet} has a setting that blocks this site, so it refuses every request from it. Nothing was sent.`, cause: 'The site was blocked in the wallet, now or earlier. Asking again gives the same answer.', todo: `Open ${wallet} → Settings → Authorized DApps, unblock halfhand.app (or remove it), then refresh this page and connect again.` };
+  }
+  // Rejected: the headline is the code's (11-12, Beo's Lace run). Lace 2.5.1 also answers Rejected when its background counts itself locked
+  // ("Wallet is locked. Please unlock the wallet first."), even while its side panel shows it unlocked: its words pick the lines below the
+  // headline, never the headline, and stay in the detail line as they were.
+  if (code === 'Rejected' && /locked|unlock/.test(text)) {
+    return { ...base, kind: 'rejected-locked', title: `${wallet} refused the request`, what: `${wallet} answered Rejected to the request to ${during}, saying it is locked. Nothing was sent.`, cause: `${wallet} checks its own lock before every request. Its background can count itself locked while its panel shows it unlocked, or it locked itself a moment ago.`, todo: during === 'connect' ? `Open ${wallet} from the toolbar and unlock it. If it already looks unlocked, lock it and unlock it again. This page asks ${wallet} again every few seconds and carries on by itself.` : `Open ${wallet} from the toolbar and unlock it. If it already looks unlocked, lock it and unlock it again. Then Try again.` };
+  }
+  if (code === 'Rejected') {
+    return { ...base, kind: 'declined', title: `${wallet} refused the request`, what: `${wallet} reports that the request to ${during} was declined, or its window was closed. Nothing was sent.`, cause: 'The approval was refused or closed.', todo: `When you’re ready, Try again and approve it in ${wallet}.` };
+  }
+  if (code === 'InternalError' && /not available|disabled/.test(text)) {
+    return { ...base, kind: 'connector-off', title: `${wallet}’s Midnight connection is off`, what: `${wallet} says its Midnight DApp connector isn’t available. Nothing was sent.`, cause: `${wallet} has the Midnight DApp connector turned off, or is a version without it.`, todo: `Update ${wallet}, check Midnight is on in its settings, then refresh this page.` };
+  }
+  if (code === 'InternalError' && /no midnight wallet|create or restore/.test(text)) {
+    return { ...base, kind: 'no-account', title: `${wallet} has no Midnight wallet yet`, what: `${wallet} has no Midnight account to connect. Nothing was sent.`, cause: `${wallet} is installed, but no Midnight wallet was created or restored in it.`, todo: `Create or restore a Midnight wallet in ${wallet}, set it to Preprod, then Try again.` };
+  }
+  if (code === 'InternalError' && /network (id|configuration) is unavailable/.test(text)) {
+    return { ...base, kind: 'not-ready', title: `${wallet} isn’t ready yet`, what: `${wallet} hasn’t loaded its network yet. Nothing was sent.`, cause: `${wallet} was just opened or unlocked and is still starting.`, todo: `Open ${wallet}, wait until it shows your balance, then Try again.` };
+  }
+  if (code === 'InvalidRequest' && !/network/.test(text)) {
+    return { ...base, kind: 'invalid', title: `${wallet} refused the request`, what: `${wallet} said the request to ${during} was invalid. Nothing was sent.`, cause: `This page asked in a way this version of ${wallet} doesn’t accept. That is for us to fix, not you.`, todo: `Refresh and try once more. If it happens again, note ${wallet}’s version (Settings → About) and use 1AM for now.` };
+  }
+  if (code === 'InternalError' && !/network|prov|proof/.test(text)) {
+    return { ...base, kind: 'wallet-error', title: `${wallet} hit an error`, what: `${wallet} failed inside itself while asked to ${during}. Nothing was sent.`, cause: `An error inside ${wallet}, not in the cage or this page.`, todo: `Try again. If it keeps happening, update ${wallet} and refresh this page.` };
   }
   if (/is locked|wallet locked|unlock|password required|not unlocked/.test(text)) {
     return { ...base, kind: 'locked', title: `${wallet} is locked, or on another account`, what: `${wallet} says it is locked.`, cause: `${wallet} locks itself after a while. It says the same when you switched to another wallet or account in ${wallet} while this page was connected to the first one (pass #12).`, todo: `Open ${wallet} from the toolbar and unlock it, then Try again. Switched wallets or accounts in ${wallet}? Tap Use another wallet and connect again (or remove this site under ${wallet} → Settings → Authorized DApps).` };

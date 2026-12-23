@@ -24,7 +24,7 @@ export function startFresh() {
     }
     sessionStorage.clear();
   } catch { /* storage is off: nothing to forget */ }
-  window.location.href = '/';
+  window.location.href = '/hall';
 }
 
 /** The cage's balance as the door last read it, on the Cage button: "Cage: 186 tNIGHT". Only with a door session in this browser; otherwise the plain word. */
@@ -48,13 +48,13 @@ async function labelCage(button) {
 async function changeLook() {
   let token = null;
   try { token = localStorage.getItem('hall.player'); } catch { /* storage off */ }
-  if (!token) { window.location.href = '/'; return; }
+  if (!token) { window.location.href = '/hall'; return; }
   let current = null;
   try {
     const res = await fetch('/players/me', { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
     if (res.ok) current = (await res.json()).avatar ?? null;
   } catch { /* nothing preselected */ }
-  const atTable = /^\/(table|dice)$/.test(window.location.pathname);
+  const atTable = /^(\/hall)?\/(table|dice)$/.test(window.location.pathname);
   const { pickLook } = await import('./look.js');
   await pickLook({ title: 'Change look', current, cancel: 'Keep this one', why: atTable ? 'Pick a new look. It shows from your next seat.' : 'Pick a new look. It follows you to every table.' });
 }
@@ -62,18 +62,18 @@ async function changeLook() {
 function playerId() {
   const open = document.getElementById('settings-open');
   if (open) open.click();
-  else window.location.href = '/?player-id=1';
+  else window.location.href = '/hall?player-id=1';
 }
 
 /** One entry: a link, or a greyed line that can't be followed. */
 const entry = (label, href) => ({ label, href });
 
 const MENUS = [
-  { label: 'The Hall', href: '/' },
-  { label: 'Games', items: [entry('Start here', '/start'), entry('Sealed Hand', '/?play=sealed-hand'), entry('Cup & Claim', '/?play=cup-and-claim'), entry('Lobby: every table', '/lobby'), entry('Axe Lane')] },
-  { label: 'Agents', items: [entry('Bring your agent', '/agents'), entry('Agent sheet (llms.txt)', '/agents/llms.txt'), entry('Midnight City')] },
+  { label: 'The Hall', href: '/hall' },
+  { label: 'Games', items: [entry('Start here', '/hall/start'), entry('Sealed Hand', '/hall?play=sealed-hand'), entry('Cup & Claim', '/hall?play=cup-and-claim'), entry('Lobby: every table', '/hall/lobby'), entry('Axe Lane'), entry('Every Halfhand game', '/')] },
+  { label: 'Agents', items: [entry('Bring your agent', '/hall/agents'), entry('Agent sheet (llms.txt)', '/agents/llms.txt'), entry('Midnight City')] },
   // Records: every round has a public number, searchable by table and round. A player's own history waits.
-  { label: 'Records', items: [entry('Round records', '/records'), entry('Leaderboard', '/leaderboard'), entry('Your receipts'), entry('Hand history')] },
+  { label: 'Records', items: [entry('Round records', '/hall/records'), entry('Leaderboard', '/hall/leaderboard'), entry('Your receipts'), entry('Hand history')] },
 ];
 
 const el = (tag, attrs = {}, ...kids) => {
@@ -158,7 +158,7 @@ export function mountNav({ guard = null, current = null } = {}) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
 
   const header = document.querySelector('header.hud');
-  const oldHall = header?.querySelector(':scope > a.btn[href="/"]');
+  const oldHall = header?.querySelector(':scope > a.btn[href="/hall"], :scope > a.btn[href="/"]');
   if (header) {
     if (oldHall) oldHall.replaceWith(nav);
     else header.prepend(nav);
@@ -183,5 +183,18 @@ export function mountNav({ guard = null, current = null } = {}) {
     }
   }).catch(() => {});
   mountInFlightBanner(); // a move or cash-out still going on another page (11-09)
+  fitTitle();
   return { ready };
+}
+
+/**
+ * The header's title in full or not at all (fit-and-finish, 11-11): it wraps between words, two lines at most (inn.css), and
+ * where a word or a third line has no room it is hidden rather than cut. Colour only, so the row keeps its size and nothing measured here moves.
+ */
+function fitTitle() {
+  const title = document.querySelector('header.hud > .title');
+  if (!title || typeof ResizeObserver === 'undefined') return;
+  const check = () => title.classList.toggle('title-off', title.scrollWidth > title.clientWidth + 1 || title.scrollHeight > title.clientHeight + 4);
+  new ResizeObserver(check).observe(title);
+  document.fonts?.ready.then(check);
 }

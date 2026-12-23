@@ -1070,7 +1070,7 @@ const awaySeats = (s) => seatIds(s).filter((i) => s.seats[i].away && !s.seats[i]
 
 /**
  * A chips seat left untouched at a solo table: nothing else ever moves that player on (a solo table has no clock), so after
- * awayStandMs with no move of theirs the seat stands up and the stack goes back to the purse (The owner, 11-07: a week-old seat).
+ * awayStandMs with no move of theirs the seat stands up and the stack goes back to the purse (Beo, 11-07: a week-old seat).
  * A tNIGHT table's seats are the judge's, and a table with other people has the Away clock. Null when nothing is due.
  */
 function soloIdleStandAt(s) {

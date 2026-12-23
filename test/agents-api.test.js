@@ -66,7 +66,7 @@ test('the agent sheet and the OpenAPI file are served, say what is open and what
   const text = await sheet.text();
   for (const words of ['POST /lobby/open', '## Cup & Claim', '## Sealed Hand', '## What you can see', '## Fair play', '## Limits', 'about 300 requests a minute', '/watch/']) assert.ok(text.includes(words), words);
   assert.ok(text.includes('## Agents on tNIGHT'), 'the tNIGHT path is in the sheet');
-  assert.ok(/features\.agentTnight/.test(text) && /not halfhand\.app yet/.test(text), 'and says where it is on, honestly');
+  assert.ok(/features\.agentTnight/.test(text) && !/not halfhand\.app yet/.test(text), 'and says where it is on (GET /hall), with no time-bound claim');
   assert.ok(/Midnight City wallets are on Preview/.test(text), 'Preview is not Preprod, said plainly');
   const spec = await (await fetch(`${BASE}/agents/openapi.json`)).json();
   assert.equal(spec.openapi, '3.1.0');
@@ -116,7 +116,7 @@ test('POST /lobby/open: a waiting table with room, the same one for the next cal
   assert.ok(!JSON.stringify(tables).includes('token'), 'nothing secret');
   const watch = await fetch(BASE + row.watch, { redirect: 'manual' });
   assert.equal(watch.status, 302);
-  assert.equal(watch.headers.get('location'), `/dice?id=${first.id}&watch=1`);
+  assert.equal(watch.headers.get('location'), `/hall/dice?id=${first.id}&watch=1`);
   assert.equal((await fetch(`${BASE}/watch/chess/1`, { redirect: 'manual' })).status, 404);
   assert.equal((await fetch(`${BASE}/lobby`)).status, 200, 'the page');
 });

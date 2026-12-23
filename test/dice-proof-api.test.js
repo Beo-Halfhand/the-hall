@@ -1,5 +1,5 @@
 // A proof table over HTTP on a local `wrangler dev`, with this test standing in for the judge and for dice-house, and nothing on chain.
-// The real thing runs on preprod: sealed-cage's scripts/dice-house.mjs and scripts/e2e-dice-proof.mjs.
+// The real thing runs on preprod: hall-cage's scripts/dice-house.mjs and scripts/e2e-dice-proof.mjs.
 
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ const base = ['--var', 'ALLOW_TEST_CONFIG:1', '--var', 'TNIGHT_TABLES:on', '--va
 before(async () => {
   await startServer(ON, [...base, '--var', 'DICE_PROOF:on', '--var', `DICE_PROOF_ADDRESS:${DICE}`, '--var', `DICE_HOUSE_TOKEN:${HOUSE}`]);
   await startServer(OFF, base);
+  await call('GET', '/judge/dice-proof?health=synced', { token: HOUSE }); // dice-house checks in: a proof table opens only while it's up
 }, { timeout: 120_000 });
 after(stopServers);
 
@@ -227,6 +228,15 @@ test('a full round: the server never has a person\'s dice, and the chain\'s answ
   assert.deepEqual(receipt.attested, [], 'nothing is on the house\'s word');
   assert.equal(receipt.dice.contract, DICE);
   assert.equal(receipt.dice.tx.finish, 'finish-hash');
+  assert.match(receipt.howToCheck.houseAttested, /The contract checked each answer against its seal/);
+  assert.doesNotMatch(receipt.howToCheck.houseAttested, /only the money settles on chain/);
+  assert.match(receipt.howToCheck.house, /cup-and-claim:house:v2/);
+  assert.match(receipt.howToCheck.salt, /must equal dice\.salt/);
+  // The record's copy goes up at the deal, before the players seal, so it can't be used to check the salt: it says where to.
+  const record = (await call('GET', `/records/cup-and-claim/t${table}-41.json`)).body;
+  assert.equal(record.howToCheck.salt, undefined);
+  assert.match(record.howToCheck.commitments, new RegExp(`/receipt/${table}-41\\.json`));
+  assert.match(record.howToCheck.house, /cup-and-claim:house:v2/);
 });
 
 test('a page that never fixes its seal doesn\'t hold up the table: its ante goes back and the round goes on, or there is no round', async () => {
@@ -359,4 +369,22 @@ test('void: a third seat stays silent, and its stake is shared among the rest', 
   const { awards } = v.lastResult;
   assert.equal(awards.some((x) => x.seat === third), false);
   assert.equal(awards.reduce((n, x) => n + x.amount, 0), pot, 'the whole pot went back to the others'); // part of it may wait behind a seat's at-risk limit
+});
+
+// 11-12: a proof table only plays while dice-house posts the house's side on chain. When it says it's behind (or goes quiet), a new proof
+// table is refused with a plain reason, and GET /hall says the dice proof is offline. It comes back as soon as dice-house says it's synced.
+test('dice proof offline: no new proof table while dice-house is behind, and GET /hall says so', async () => {
+  assert.equal((await call('GET', '/hall')).body.features.diceProof.house, 'online');
+  await call('GET', '/judge/dice-proof?health=behind', { token: HOUSE });
+  const refused = await call('POST', '/dice-tables', { body: { tnight: true, proof: true, bots: 2 } });
+  assert.equal(refused.status, 503);
+  assert.equal(refused.body.error, 'dice_proof_offline');
+  assert.match(refused.body.message ?? refused.body.why ?? JSON.stringify(refused.body), /catching up with the chain/);
+  const hall = (await call('GET', '/hall')).body.features.diceProof;
+  assert.equal(hall.house, 'offline');
+  assert.match(hall.why, /catching up/);
+  assert.equal((await call('GET', '/hall', { port: OFF })).body.features.diceProof, null, 'with the flag off there is no dice proof to report');
+  await call('GET', '/judge/dice-proof?health=synced', { token: HOUSE });
+  assert.equal((await call('POST', '/dice-tables', { body: { tnight: true, proof: true, bots: 2, seats: 3 } })).status, 201);
+  assert.equal((await call('GET', '/hall')).body.features.diceProof.house, 'online');
 });

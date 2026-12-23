@@ -191,7 +191,7 @@ export function modeLine(view, game) {
   const other = mode === 'lock' ? 'background' : 'lock';
   const said = { lock: 'lock first: the round waits for the block', background: 'background: the round never waits' };
   return h('p', { class: 'anchor-mode', id: 'anchor-mode' }, `Midnight lock: ${said[mode]}. `,
-    h('a', { href: `/?anchor=${other}&play=${game}`, text: `Try ${other === 'lock' ? 'lock first' : 'background'} →` }));
+    h('a', { href: `/hall?anchor=${other}&play=${game}`, text: `Try ${other === 'lock' ? 'lock first' : 'background'} →` }));
 }
 
 /** A table-talk line about a lock gets its explorer link. */

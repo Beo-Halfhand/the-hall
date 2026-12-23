@@ -125,6 +125,13 @@ const moneyCheck = (r) => (r.kind === 'tnight'
   ? { chain: `The money settled on the cage ${r.cage?.address ?? ''} (Midnight preprod): the settleBatch entry with table ${r.table} and roundNo ${r.settle?.chainRound ?? r.round}. Its balance changes are the chips moved here.` }
   : { chips: 'A play-chip round: no chain money moved. The chips moved are what each seat won or lost at the table, net of what it put in.' });
 
+/** A proof table's round seals and rolls by its own rules, and the chain checked the answers: these lines replace the ordinary table's. */
+export const proofTableChecks = (r) => (r.dice ? {
+  house: 'SHA-256("cup-and-claim:house:v2" padded with zero bytes to 32 ‖ opened.houseSeed ‖ u32 table ‖ u32 round), both numbers little-endian, must equal fingerprint.houseCommit.',
+  shownCups: 'A shown cup\'s dice were checked by the dice contract against its seal. Its seed is not in this record, so check them on chain, in that cup\'s answer.',
+  houseAttested: `The seals, the house secret and the answers are on Midnight preprod, in the dice contract ${r.dice.contract}: dice.tx and proven name the transactions this server knows. The contract checked each answer against its seal and added up the counts. A seat listed in attested, if there is one, is this server\'s word. The cage does not read the dice contract, so compare the chips moved here with the contract\'s answer. The fingerprint is this server\'s own summary, and postedAt is its clock.`,
+} : {});
+
 /** What a reader needs to check a record without trusting the page. The chain part is only for a tNIGHT round. */
 const howToCheck = (r) => (r.game === 'sealed-hand' ? (r.seal ? {
   seal: 'SHA-256("sealed-hand/seal/v1" ‖ u32 table ‖ u64 round ‖ opened.seed ‖ the 52 cards of opened.deck in order, space-separated, as text) must equal seal.hash. It was posted before any card was dealt or passed; postedAt is this server\'s clock.',
@@ -138,9 +145,11 @@ const howToCheck = (r) => (r.game === 'sealed-hand' ? (r.seal ? {
   ...moneyCheck(r),
 }) : {
   fingerprint:'SHA-256 over the domain string, u32 table, u64 round, the house commitment and each seat\'s commitment (32 zero bytes for a seat not dealt in). Compare it with fingerprint.hash.',
-  house: 'SHA-256("cup-and-claim/house/v1" ‖ opened.houseSeed) must equal fingerprint.houseCommit.',
+  house: 'At an ordinary table, SHA-256("cup-and-claim/house/v1" ‖ opened.houseSeed) must equal fingerprint.houseCommit.',
   shownCups: 'For a cup with dice and seed: SHA-256("cup-and-claim/commit/v1" ‖ seed) must equal its commit, and SHA-256("cup-and-claim/roll/v1" ‖ houseSeed ‖ seed ‖ u32 seat ‖ u32 engineRound) cut into 16-bit words, each mod 6 plus 1, must be its dice.',
-  houseAttested: 'The fingerprint and the counts are this server\'s word. A cup that stayed shut can\'t be recomputed by anyone else, so its count is house-attested. postedAt is this server\'s clock.',
+  houseAttested: 'At an ordinary table the fingerprint and the counts are this server\'s word. A cup that stayed shut can\'t be recomputed by anyone else, so its count is house-attested. postedAt is this server\'s clock.',
+  ...proofTableChecks(r),
+  ...(r.dice ? { commitments: `This record went up at the deal, before the players sealed their cups, so their commitments are missing here and they show as not dealt. The full set, and the check of dice.salt, are at /receipt/${r.table}-${r.round}.json.` } : {}),
   ...moneyCheck(r),
 });
 

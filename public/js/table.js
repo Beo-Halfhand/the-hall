@@ -1090,13 +1090,13 @@ function renderAfterRoundCard() {
     net: money ? money.out - money.in : 0,
     seats: view.seats,
     mySeat: me?.seat,
-    link: `${window.location.origin}/?play=sealed-hand`, // a seat for a friend: the doorman takes their name and finds a waiting table, or opens one
+    link: `${window.location.origin}/hall?play=sealed-hand`, // a seat for a friend: the doorman takes their name and finds a waiting table, or opens one
     canNext: !!me?.legal.some((a) => a.action === 'next'),
     onNext: () => send({ action: 'next' }),
     againLabel: view.dealByPlayer && view.cage ? 'Shuffle & deal' : undefined, // chips tables say Next round
     playerToken: view.cage ? null : store.get(PLAYER_KEY), // the leaderboard is play chips only
     firstWin: afterRoundShown && !view.cage && firstWin({ where: `sealed-hand:${tableId}`, round: r?.round, net: money ? money.out - money.in : 0 }), // once per browser: where the chips live
-    againHref: '/?play=sealed-hand',
+    againHref: '/hall?play=sealed-hand',
     onReceipt: roundOver() && roundRecord(view, 'sealed-hand') ? () => openReceiptWindow({ href: roundRecord(view, 'sealed-hand').href, label: roundRecord(view, 'sealed-hand').label }) : null,
     // chips tables: your number in plain words, the session total, the way on when you're out of chips (tNIGHT tables are as they were)
     stack: view.cage || !seat ? null : seat.chips,
@@ -2050,7 +2050,7 @@ async function leaveTable() {
 }
 
 /** Back to the Hall, which says what reached the purse. Once: a poll that lands while the Hall is loading must not start it again. */
-let leaveTo = '/'; // where Leave ends: the Hall, or the page a nav link was heading for
+let leaveTo = '/hall'; // where Leave ends: the Hall, or the page a nav link was heading for
 let leaveAndGo = false; // they chose "Leave and go" to a named place: that is where they are headed, so no end panel in between
 let goneHome = false;
 function goHome(amount) {
@@ -2063,7 +2063,7 @@ function goHome(amount) {
     return;
   }
   const back = Number.isInteger(amount) ? amount : view?.seats[me?.seat]?.chips ?? 0;
-  if (Number.isInteger(amount)) store.set(LEFT_KEY, JSON.stringify({ id: tableId, page: '/table', amount, told: false }));
+  if (Number.isInteger(amount)) store.set(LEFT_KEY, JSON.stringify({ id: tableId, page: '/hall/table', amount, told: false }));
   if (leaveAndGo) {
     window.location.replace(leaveTo); // not a new history entry: Back can't bring up the table they left, stale
     return;
@@ -2108,7 +2108,7 @@ async function sayLine(text) {
 
 // ---------- the cage on this page: the wallet, the tiles, the seat, in place ----------
 
-const GAME = { api: '/tables', page: '/table', name: 'Sealed Hand' };
+const GAME = { api: '/tables', page: '/hall/table', name: 'Sealed Hand' };
 const cageJoin = { box: null, buy: null, started: false, topup: null };
 let hallName = '';
 let hallLook = null;
@@ -2157,7 +2157,7 @@ function renderJoin() {
     cageJoin.buy.setTable(view);
     $('join-note').replaceChildren(view.cage.joinable
       ? h('span', {}, `This table plays for test NIGHT from the cage on preprod: no real money. ${cage.state.api && cage.balance() >= BigInt(view.limits?.ante ?? 5) * 1_000_000n ? 'The cage covers your seat: sit, and the judge seats you.' : 'Choose your wallet, pick how much, and sit.'}`)
-      : h('span', {}, 'Every seat is taken. ', h('a', { href: `${path.replace('/tables/', '/table?id=')}&watch=1`, text: 'Watch this table' }), ' or ', h('a', { href: '/', text: 'find another' }), '.'));
+      : h('span', {}, 'Every seat is taken. ', h('a', { href: `${path.replace('/tables/', '/hall/table?id=')}&watch=1`, text: 'Watch this table' }), ' or ', h('a', { href: '/hall', text: 'find another' }), '.'));
     return;
   }
   const hasPlayer = !!store.get(PLAYER_KEY);
@@ -2170,7 +2170,7 @@ function renderJoin() {
   if (joinProblem) $('join-note').replaceChildren(joinProblem);
   else if (joinOffer) $('join-note').textContent = joinOffer.note;
   else if (open) $('join-note').textContent = 'Your stack goes back to your purse when you leave or the table ends.';
-  else $('join-note').replaceChildren(h('span', {}, 'Every seat is taken. ', h('a', { href: `${path.replace('/tables/', '/table?id=')}&watch=1`, text: 'Watch this table' }), ' or ', h('a', { href: '/', text: 'find another' }), '.'));
+  else $('join-note').replaceChildren(h('span', {}, 'Every seat is taken. ', h('a', { href: `${path.replace('/tables/', '/hall/table?id=')}&watch=1`, text: 'Watch this table' }), ' or ', h('a', { href: '/hall', text: 'find another' }), '.'));
 }
 
 /** A seat of theirs here, with no seat token to reach it: the player token finds it. */
@@ -2454,7 +2454,7 @@ async function start() {
     await joinTable(null, urlBuyIn);
   }
   window.addEventListener('pageshow', (e) => { if (e.persisted) poll(); }); // back to this page out of the browser's cache
-  if (seatToken || watching) history.replaceState(null, '', `/table?id=${tableId}${watching ? '&watch=1' : ''}`);
+  if (seatToken || watching) history.replaceState(null, '', `/hall/table?id=${tableId}${watching ? '&watch=1' : ''}`);
   loop();
 }
 

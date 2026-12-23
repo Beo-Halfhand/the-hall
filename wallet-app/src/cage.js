@@ -9,9 +9,9 @@
 import './shims/buffer-global.js';
 import * as runtime8 from '@midnight-ntwrk/compact-runtime'; // 0.16.0: the copy the cage's generated code imports
 import { ContractState as ContractState9 } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-runtime'; // 0.21.0
-import { CostModel, Transaction } from '@midnight-ntwrk/midnight-js-protocol/v9';
+import { Transaction } from '@midnight-ntwrk/midnight-js-protocol/v9';
 import { createUnprovenCallTx, submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
-import { dappConnectorProofProvider, dappConnectorWalletProviders } from '@midnight-ntwrk/midnight-js-dapp-connector-proof-provider';
+import { dappConnectorWalletProviders } from '@midnight-ntwrk/midnight-js-dapp-connector-proof-provider';
 import { FetchZkConfigProvider } from '@midnight-ntwrk/midnight-js-fetch-zk-config-provider';
 import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
 import { MidnightBech32m, UnshieldedAddress } from '@midnightntwrk/wallet-sdk-address-format';
@@ -19,6 +19,7 @@ import { MidnightBech32m, UnshieldedAddress } from '@midnightntwrk/wallet-sdk-ad
 import { Contract, ledger, pureCircuits } from './generated/index.js';
 import { baseOf, findByPayout, readPlayer, toHex } from './cage-read.js';
 import { memoryPrivateState } from './private-state.js';
+import { provingText, walletProver } from './prover.js';
 
 const NETWORK = 'preprod';
 const PRIVATE_STATE_ID = 'player';
@@ -48,7 +49,7 @@ export function payoutFromAddress(address) {
   return { bytes: Uint8Array.from(decoded.data) };
 }
 
-export async function openCage({ api: firstApi, address, indexerHttp, indexerWs, walletAddress, zkBase, walletName = 'your wallet' }) {
+export async function openCage({ api: firstApi, address, indexerHttp, indexerWs, walletAddress, zkBase, walletName = 'your wallet', trace = () => {} }) {
   let api = firstApi;
   let sent = false;
   // midnight-js wraps what it catches and drops the connector's error code, so keep what the wallet actually said.
@@ -66,16 +67,18 @@ export async function openCage({ api: firstApi, address, indexerHttp, indexerWs,
 
   let say = () => {};
   let proofProvider = null;
-  // Asked for at the first call, so that reading the cage works on a wallet that can't prove.
+  // Asked for at the first call, so that reading the cage works on a wallet that can't prove. Per wallet (prover.js): the wallet's own
+  // prover when it has getProvingProvider (1AM, as before), else the proof server on this computer that the wallet names (Lace, 11-12).
   async function ensureProver() {
     if (proofProvider) return proofProvider;
-    if (typeof api.getProvingProvider !== 'function') throw new Error(`${walletName} can’t prove for a page. Update it if you can.`);
-    const inner = await fromWallet(() => dappConnectorProofProvider(api, zkConfigProvider, CostModel.initialCostModel()));
+    const { provider: inner, path, uri } = await walletProver({ api, zkConfigProvider, walletName, fromWallet, trace });
+    const words = provingText(path, walletName, uri) ?? `Proving with ${walletName}. Approve there if it asks. This can take a few minutes.`;
     proofProvider = {
       supportedEras: inner.supportedEras, // Midnight.js 5 checks which ledger eras each provider serves before it proves
       proveTx: (tx, config) => {
-        say(`Proving with ${walletName}. Approve there if it asks. This can take a few minutes.`);
-        return fromWallet(() => inner.proveTx(tx, config));
+        say(words);
+        trace(`prove: started (${path})`);
+        return (path === 'wallet' ? fromWallet(() => inner.proveTx(tx, config)) : inner.proveTx(tx, config)).then((r) => { trace('prove: done'); return r; });
       },
     };
     return proofProvider;
@@ -87,12 +90,15 @@ export async function openCage({ api: firstApi, address, indexerHttp, indexerWs,
     getShieldedAddresses: () => fromWallet(() => api.getShieldedAddresses()),
     balanceUnsealedTransaction: (tx, options) => {
       say(`Approve in ${walletName}.`);
-      return fromWallet(() => api.balanceUnsealedTransaction(tx, options));
+      trace('balance and sign: asked the wallet');
+      return fromWallet(() => api.balanceUnsealedTransaction(tx, options)).then((r) => { trace('balance and sign: the wallet approved'); return r; });
     },
     submitTransaction: async (tx) => {
       say(`${walletName} is sending it.`);
       sent = true; // from here it may land, even if the wallet then fails to answer
+      trace('submit: asked the wallet');
       await fromWallet(() => api.submitTransaction(tx));
+      trace('submit: sent; waiting for the block');
       say('Sent. Waiting for a block.');
     },
   };
@@ -144,13 +150,16 @@ export async function openCage({ api: firstApi, address, indexerHttp, indexerWs,
       walletError = null;
       try {
         say('Running the circuit.');
+        trace(`call ${circuitId}: building`);
         const proof = await ensureProver();
         await privateStateProvider.forContract(address).set(PRIVATE_STATE_ID, { sk: skHex });
         const r = await submitCallTx(providersWith(proof), {
           compiledContract: contract(), contractAddress: address, circuitId, privateStateId: PRIVATE_STATE_ID, args,
         });
+        trace(`call ${circuitId}: landed (${r.public?.status ?? 'done'})`);
         return r.public;
       } catch (e) {
+        trace(`call ${circuitId}: failed (${e?.code ?? ''} ${String(e?.message ?? e).slice(0, 200)})`);
         const d = e?.record ?? e?.finalizedTxData; // Midnight.js 5: TxFailedError.record (4.1.1: finalizedTxData)
         if (d && (e?.name === 'TxFailedError' || e?.finalizedTxData)) {
           throw new Error(`It landed but the cage refused it (${d.status}). The fee was spent and your balance didn’t change. Transaction ${d.txHash ?? d.txId ?? '?'}`);

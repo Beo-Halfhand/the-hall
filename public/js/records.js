@@ -5,6 +5,8 @@ import { mountNav } from './nav.js';
 // where its dice can be rechecked in the browser.
 
 const $ = (id) => document.getElementById(id);
+// A record's url in the data is its old address (/records/<game>/<number>), which still serves the JSON; the page is under /hall since 12-18.
+const pageOf = (url) => (/^\/(records|receipt)\//.test(url ?? '') ? `/hall${url}` : url);
 const CHAIN_TX = (hash) => `https://preprod.midnightexplorer.com/transactions/${hash}`;
 
 function h(tag, attrs = {}, ...kids) {
@@ -108,7 +110,7 @@ function openReceipt(r) {
       line('Started', when(r.postedAt)),
       line('Ended', r.closedAt ? when(r.closedAt) : r.result ? '—' : 'In play')),
     h('div', { class: 'rx-foot' },
-      h('a', { class: 'btn', href: r.url, id: 'rx-full', text: r.game === 'cup-and-claim' ? 'Full record and dice check' : r.seal ? 'Full record and deck check' : 'Full record' }),
+      h('a', { class: 'btn', href: pageOf(r.url), id: 'rx-full', text: r.game === 'cup-and-claim' ? 'Full record and dice check' : r.seal ? 'Full record and deck check' : 'Full record' }),
       h('button', { class: 'btn primary', type: 'button', id: 'rx-close', text: 'Done' })),
   );
   $('rx-close').addEventListener('click', () => box.close());
@@ -123,12 +125,12 @@ function item(r) {
     ? h('p', { class: 'rec-line rec-chips' }, 'Chips moved: ', r.chips.map((c, i) => [i ? ', ' : null, `${c.name}`, c.kind === 'agent' ? h('span', { class: 'agent-mark', title: 'Agent: a program played this seat (it said so when it sat down)', text: 'Agent' }) : null, ' ', h('span', { class: c.delta > 0 ? 'up' : c.delta < 0 ? 'down' : '', text: signed(c.delta) })]))
     : null;
   const li = h('li', { class: 'rec-item', 'data-number': r.number },
-    h('div', { class: 'rec-head' }, h('a', { href: r.url, text: r.label }), h('span', { class: `rec-badge ${r.status}`, text: (r.game === 'sealed-hand' ? HAND_BADGE : BADGE)[r.status] ?? r.status })),
+    h('div', { class: 'rec-head' }, h('a', { href: pageOf(r.url), text: r.label }), h('span', { class: `rec-badge ${r.status}`, text: (r.game === 'sealed-hand' ? HAND_BADGE : BADGE)[r.status] ?? r.status })),
     h('p', { class: 'rec-line', text: describe(r) }),
     chips,
     r.tx ? h('p', { class: 'rec-line' }, 'Settle transaction: ', h('a', { class: 'rec-tx', href: CHAIN_TX(r.tx), target: '_blank', rel: 'noopener', text: `${r.tx.slice(0, 16)}…` }), r.block ? ` · block ${r.block}` : '') : null,
-    r.fingerprint ? h('p', { class: 'rec-fp' }, 'Fingerprint ', h('a', { href: r.url, text: r.fingerprint })) : null,
-    r.seal ? h('p', { class: 'rec-fp' }, 'Deck seal ', h('a', { href: r.url, text: r.seal })) : null);
+    r.fingerprint ? h('p', { class: 'rec-fp' }, 'Fingerprint ', h('a', { href: pageOf(r.url), text: r.fingerprint })) : null,
+    r.seal ? h('p', { class: 'rec-fp' }, 'Deck seal ', h('a', { href: pageOf(r.url), text: r.seal })) : null);
   // Clicking a round opens its receipt here. A plain click on its title does too; a new-tab click still goes to the full record.
   li.addEventListener('click', (e) => {
     const link = e.target.closest('a');
