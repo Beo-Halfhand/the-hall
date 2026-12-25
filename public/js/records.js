@@ -93,7 +93,7 @@ function openReceipt(r) {
     ? h('ul', { class: 'rx-chips' }, r.chips.map((c) => h('li', {}, h('span', {}, c.name, c.kind === 'agent' ? h('span', { class: 'agent-mark', title: 'Agent: a program played this seat (it said so when it sat down)', text: 'Agent' }) : null), h('span', { class: c.delta > 0 ? 'up' : c.delta < 0 ? 'down' : '', text: signed(c.delta) }))))
     : h('span', { class: 'rx-quiet', text: r.result ? 'None' : 'Not yet: the round is in play' });
   const money = r.kind === 'tnight'
-    ? [h('span', { text: 'tNIGHT on Midnight preprod (test NIGHT, no real money)' }), r.tx ? h('span', { class: 'rx-sub' }, 'Settle transaction ', h('a', { href: CHAIN_TX(r.tx), target: '_blank', rel: 'noopener', text: `${r.tx.slice(0, 16)}…` }), r.block ? ` · block ${r.block}` : '') : null]
+    ? [h('span', { text: 'tNIGHT on Midnight Preprod' }), r.tx ? h('span', { class: 'rx-sub' }, 'Settle transaction ', h('a', { href: CHAIN_TX(r.tx), target: '_blank', rel: 'noopener', text: `${r.tx.slice(0, 16)}…` }), r.block ? ` · block ${r.block}` : '') : null]
     : [h('b', { text: 'Play chips, not on chain' }), h('span', { class: 'rx-sub', text: 'No money moved: these are the Hall’s free chips.' })];
   $('receipt-body').replaceChildren(
     h('div', { class: 'rx-head' },

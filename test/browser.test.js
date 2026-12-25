@@ -3166,7 +3166,7 @@ test('first-hand clarity at Sealed Hand: every move carries a line under it in p
   }
 });
 
-test('Support the build is a slim line on every public page: the title and the lanterns line, the addresses behind one tap marked mainnet NIGHT or ADA (real, not test), shortened on screen, Copy copying all of each', { timeout: 120_000 }, async () => {
+test('Support the build is a slim line on every public page: the title and the lanterns line, the addresses behind one tap marked mainnet NIGHT or ADA only, shortened on screen, Copy copying all of each', { timeout: 120_000 }, async () => {
   const { SUPPORT, SUPPORT_NETWORK } = await import('../public/js/support.js');
   const { id } = await apiPost('/tables', { lobbySeconds: 300 });
   const dice = await apiPost('/dice-tables', { lobbySeconds: 300 });
@@ -3180,7 +3180,7 @@ test('Support the build is a slim line on every public page: the title and the l
       assert.equal(await page.textContent('#support-title'), 'Support the build', path);
       assert.equal(await page.textContent('.page-support .support-line'), 'The Hall is a one-person build. If you\'d like to help keep the lanterns lit:', `${path}: the wording kept`);
       assert.equal(await page.textContent('#support-net'), SUPPORT_NETWORK);
-      assert.equal(SUPPORT_NETWORK, 'mainnet NIGHT or ADA (real, not test)');
+      assert.equal(SUPPORT_NETWORK, 'mainnet NIGHT or ADA only');
       const closed = (await page.locator('.page-support').boundingBox()).height;
       assert.ok(closed <= most, `${where} ${path}: ${Math.round(closed)}px tall, a slim line`);
       assert.equal(await page.isVisible('[data-copy]'), false, 'the addresses wait for a tap');

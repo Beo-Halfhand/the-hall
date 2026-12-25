@@ -5,8 +5,8 @@ export const SUPPORT = [
   { label: "Private, on Midnight (shielded)", address: "mn_shield-addr14f3gf3j5ve5vjfggv6ky630pex8rv57mg46wctj9elpftr7s2qvd9sdfzdff99wzgfgq8lh4tmcr6mv57yrjnjazp6xlhmpm9wdlu2g7vyjnq" },
 ];
 
-/** The words on the tap that opens the addresses: real money, so nobody sends the test tokens the tables use. */
-export const SUPPORT_NETWORK = 'mainnet NIGHT or ADA (real, not test)';
+/** The words on the tap that opens the addresses: mainnet only, so nobody sends the tNIGHT the tables use. */
+export const SUPPORT_NETWORK = 'mainnet NIGHT or ADA only';
 
 /** An address as the footer shows it: the start and the end, the middle elided. Copy always copies the whole of it. */
 export const shortAddress = (address) => (address.length > 24 ? `${address.slice(0, 12)}…${address.slice(-8)}` : address);

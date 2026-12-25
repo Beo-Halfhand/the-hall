@@ -34,7 +34,7 @@ export const DOORMAN = {
   welcomeIn: "In you come, {name}. You're standing in the Hall with {purse} in your purse. Pick a game in the room, or a table from the list, and I'll ask how much to bring.",
   whichGame: 'Cards or dice?',
   // With tNIGHT on, the first thing on arrival is the one choice. It's remembered; the greeting offers the other way from then on.
-  chooseMode: "Two ways to play tonight. Free chips, chalked on the slate here. Or tNIGHT from your Midnight wallet, by way of the cage along the bar: test money too, on preprod. Which is it?",
+  chooseMode: "Two ways to play tonight. Free chips, chalked on the slate here. Or tNIGHT from your Midnight wallet, by way of the cage along the bar, on Preprod, the step before mainnet. Which is it?",
   // tNIGHT with nothing in the cage yet; then, with {name} and {cage} filled in by the room, the way to a seat.
   tnightEmpty: "tNIGHT it is. The cage along the bar is the first stop: your wallet, how much to bring, one signature, and you're in.",
   tnightIn: 'Welcome back, {name}. The cage holds {cage} tNIGHT for you. Pick a game and the judge seats you, nothing to approve.',

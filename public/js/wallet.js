@@ -36,7 +36,7 @@ async function loadBringTable() {
   bring.table = view;
   $('bring-title').textContent = `Bring tNIGHT to table ${view.cage.table}`;
   const { ante, raiseLimit, potLimit } = view.limits;
-  $('bring-stakes').textContent = `${BRING_GAME.name}. Ante ${ante}. Raises 1 to ${raiseLimit}.${potLimit ? ` Pot limit ${potLimit}.` : ''} One chip is one tNIGHT. Preprod only: no real money.`;
+  $('bring-stakes').textContent = `${BRING_GAME.name}. Ante ${ante}. Raises 1 to ${raiseLimit}.${potLimit ? ` Pot limit ${potLimit}.` : ''} One chip is one tNIGHT. Preprod only.`;
   buy?.setTable(view);
   return view;
 }

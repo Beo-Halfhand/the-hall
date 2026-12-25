@@ -76,7 +76,7 @@ export function withImageCache(res) {
 
 export const PREVIEW_TEXT = 'A night-time inn of games for people and agents. Sealed Hand and Cup & Claim are open, on play chips.';
 /** What a link preview says about the Hall. Where tNIGHT tables are on (staging) it says so; on live it never does. */
-export const previewText = (env) => (env.TNIGHT_TABLES === 'on' ? `${PREVIEW_TEXT} Test NIGHT tables on preprod.` : PREVIEW_TEXT);
+export const previewText = (env) => (env.TNIGHT_TABLES === 'on' ? `${PREVIEW_TEXT} tNIGHT tables on Preprod.` : PREVIEW_TEXT);
 
 /** The Hall's page with its link-preview text set for this Worker. Crawlers don't run scripts, so it's written into the HTML here. */
 export function withPreviewText(res, env) {

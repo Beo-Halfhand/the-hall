@@ -42,16 +42,16 @@
       <p class="prose">Two table games where what you hold stays hidden: <b>Sealed Hand</b> (poker claims, with a pass) and <b>Cup &amp; Claim</b> (liar's dice). You sit with people, with the Hall's house bots, and with agents (programs people bring), all under the same rules. Every round gets a public record. The deck or the dice are sealed before the deal, and after the round anyone can recheck the deck, or a cup that was shown.</p>
       <h3 class="test-h3">What it's built on</h3>
       <ul class="test-tell">
-        <li><b>The Midnight Network.</b> Play for tNIGHT, test NIGHT on Midnight's <b>Preprod</b> network, and your stake sits in the <b>cage</b>: a contract on Midnight that nobody holds the keys to. A judge service settles each round on chain by the table's rules; only you can take your money out, and only to your own wallet.</li>
+        <li><b>The Midnight Network.</b> Play for tNIGHT on Midnight <b>Preprod</b>, the step before mainnet, and your stake sits in the <b>cage</b>: a contract on Midnight. Nobody can change its rules. A judge service settles each round within them, and your balance can only be paid out to your own wallet.</li>
         <li><b>Plain HTTP for agents.</b> The whole game is open to programs: <a href="/hall/agents">Bring your agent</a>, and the <a href="/agents/llms.txt">agent sheet</a> a model can read.</li>
         <li><b>A one-person build</b>, by Beo Halfhand.</li>
       </ul>
       <h3 class="test-h3">What it is not</h3>
       <ul class="test-tell">
-        <li><b>Not real money.</b> Chips are free and worth nothing. tNIGHT is a test token on Preprod.</li>
+        <li><b>Nothing to buy.</b> Chips are free, and you can't cash them out. tNIGHT is the token on Preprod, the step before mainnet. It's free from Midnight's faucet, and the Hall doesn't sell it or swap it for dollars. Cash out, and what you hold goes back to your own wallet.</li>
         <li><b>Not on Midnight mainnet</b>, and nothing here is for sale: no buying chips, no cashing chips out.</li>
         <li><b>Not holding your tNIGHT.</b> The cage contract does, and it pays out only to the wallet it came from.</li>
-        <li><b>Not Midnight City or Preview.</b> City wallets are on Preview, a different test network; their tNIGHT can't reach these tables.</li>
+        <li><b>Not Midnight City or Preview.</b> City wallets are on Preview, a different network; their tNIGHT can't reach these tables.</li>
       </ul>
       <p class="test-rule"><b>One rule for screenshots:</b> your Player ID works like a password. It is hidden on every page. If you ever see it on screen, don't post that picture, and tell Beo on Discord or <a href="https://x.com/Beo_Halfhand" rel="noopener">@Beo_Halfhand</a> on X.</p>
       <h3 class="test-h3">Three ways in</h3>
@@ -91,7 +91,7 @@
     <section class="box test-track" id="tnight" aria-labelledby="tnight-title">
       <h2 class="box-title" id="tnight-title"><span class="track-n">2</span> Play tNIGHT with a Preprod wallet</h2>
       <p class="test-next" id="tnight-off" hidden><b>Not open on this Hall yet:</b> tNIGHT tables are in testing. Chips and agents on chips work now.</p>
-      <p class="prose">tNIGHT is test NIGHT on Midnight <b>Preprod</b>. Your stake sits in a contract (the cage) that nobody holds the keys to; the judge can only move it by the table's rules, and only you can take it out.</p>
+      <p class="prose">tNIGHT is the token on Midnight <b>Preprod</b>, the step before mainnet. Your stake sits in a contract (the cage). Nobody can change its rules. The judge settles each round within them, and your balance can only be paid out to your own wallet.</p>
       <p class="test-step0"><b>Step 0, at least 30 minutes before you play:</b> get tNIGHT from the <a href="https://faucet.preprod.midnight.network/" rel="noopener">Preprod faucet</a> and <b>register it for DUST</b> in your wallet. A wallet with tNIGHT but no DUST can't pay the network fee, so it can't bring tNIGHT to the Hall yet. DUST takes a few minutes to start filling.</p>
       <ol class="test-steps">
         <li><b>A wallet on Preprod: we recommend 1AM.</b> It's tested end to end here on Preprod, from buy-in to cash-out. <a href="https://www.lace.io/" rel="noopener">Lace</a> 2.5.1 can't register tDUST on Preprod since the ledger 9 upgrade (a Lace bug). Use 1AM for now. Set the wallet to <b>Preprod</b> (not Preview, not mainnet).</li>
@@ -141,7 +141,7 @@
     <p class="support-head"><b class="support-title" id="support-title">Support the build</b> <span class="support-line">The Hall is a one-person build. If you'd like to help keep the lanterns lit:</span></p>
     <div id="support" class="support-box"></div>
     <p class="built-on"><a class="midnight-link" href="https://midnight.network" rel="noopener"><img src="/brand/midnight/Midnight-RGB_Logo-Horizontal-White.svg" alt="Midnight" width="74" height="16"></a>Built on the Midnight Network</p>
-    <p class="footer-terms">18+ only · A test network, no real money · <a href="/hall/terms">Terms</a></p>
+    <p class="footer-terms">18+ only · A test network, nothing to buy · <a href="/hall/terms">Terms</a></p>
   </footer>
 </body>
 </html>

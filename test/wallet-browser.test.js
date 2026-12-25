@@ -1056,9 +1056,9 @@ test('the terms: /terms says it plainly, every footer links it, and the notice s
   const terms = await fetch(`${BASE}/terms`);
   assert.equal(terms.status, 200);
   const words = await terms.text();
-  for (const said of ['You must be 18 or older', 'Midnight Preprod, a test network', 'It has no value', 'Never send real NIGHT', 'Play at your own risk']) assert.ok(words.includes(said), said);
+  for (const said of ['You must be 18 or older', 'Midnight Preprod, a test network', 'free from Midnight\'s faucet', 'Never send mainnet NIGHT', 'Play at your own risk']) assert.ok(words.includes(said), said);
   for (const path of ['/hall', '/hall/start', '/wallet', '/hall/records', '/hall/leaderboard', '/hall/agents', '/hall/lobby']) {
-    assert.match(await (await fetch(`${BASE}${path}`, { headers: { accept: 'text/html' } })).text(), /<p class="footer-terms">18\+ only · A test network, no real money · <a href="\/hall\/terms">Terms<\/a><\/p>/, `${path} footer`);
+    assert.match(await (await fetch(`${BASE}${path}`, { headers: { accept: 'text/html' } })).text(), /<p class="footer-terms">18\+ only · A test network, nothing to buy · <a href="\/hall\/terms">Terms<\/a><\/p>/, `${path} footer`);
   }
 
   const { page, errors, context } = await open(lace(), { cage: BRING_CAGE, path: '/wallet?door=1', terms: false });
@@ -1073,7 +1073,7 @@ test('the terms: /terms says it plainly, every footer links it, and the notice s
   await page.waitForSelector('#terms-notice[open]');
   assert.equal(await text(page, '#terms-notice-title'), 'Before your first tNIGHT');
   assert.match(await text(page, '#terms-notice'), /18 or older/);
-  assert.match(await text(page, '#terms-notice'), /no value, and this is not real money/);
+  assert.match(await text(page, '#terms-notice'), /doesn’t become mainnet NIGHT.*never swaps it for dollars.*Never send mainnet funds here/s);
   assert.match(await text(page, '#terms-notice'), /Play at your own risk/);
   assert.equal(await page.getAttribute('#terms-notice a', 'href'), '/hall/terms');
   await page.click('#terms-no');

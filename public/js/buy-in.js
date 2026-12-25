@@ -268,7 +268,7 @@ export function mountBuyIn(root, { table = null, tableId = null, game = null, to
       paint();
       return;
     }
-    // Once per browser, before the first tNIGHT deposit: 18 or older, a test network, no value, own risk (terms-notice.js).
+    // Once per browser, before the first tNIGHT deposit: 18 or older, Preprod only, no mainnet funds, own risk (terms-notice.js).
     if (planFor(pick.amount ?? 0n).moves.some((m) => m.kind === 'deposit') && !termsAccepted() && !(await askTerms())) { paint(); return; }
     const result = await cage.buyIn({ amount: pick.amount, table, tableId, game, name: typedName(), avatar: avatar(), topup, button: el.button, status });
     if (result === 'done') { pick.picked = false; onDone(); } else if (result === 'hall') onHall(); else if (typeof result === 'string') onSeated(result);

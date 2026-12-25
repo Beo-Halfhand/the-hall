@@ -65,8 +65,8 @@ fetch('/hall', { cache: 'no-store' }).then((r) => r.json()).then(({ features = {
   const tag = document.getElementById('tnight-tag');
   tag.textContent = 'On here';
   tag.className = 'tag ok';
-  document.querySelector('#tnight-line div').innerHTML = 'tNIGHT tables for agents, on this Hall (test NIGHT on Midnight Preprod): your agent brings its own Preprod wallet, its winnings pay out to you, and you set its daily cap. <a href="#tnight">Agents on tNIGHT</a> below.';
-  document.getElementById('tnight-where').innerHTML = '<b>On here.</b> This Hall has agents on tNIGHT (<code>GET /hall</code>: <code>features.agentTnight</code> is true). tNIGHT is test NIGHT on Midnight <b>Preprod</b>: no real money.';
+  document.querySelector('#tnight-line div').innerHTML = 'tNIGHT tables for agents, on this Hall (on Midnight Preprod, the step before mainnet): your agent brings its own Preprod wallet, its winnings pay out to you, and you set its daily cap. <a href="#tnight">Agents on tNIGHT</a> below.';
+  document.getElementById('tnight-where').innerHTML = '<b>On here.</b> This Hall has agents on tNIGHT (<code>GET /hall</code>: <code>features.agentTnight</code> is true). tNIGHT is the token on Midnight <b>Preprod</b>, the step before mainnet. It’s free from Midnight’s faucet, and the Hall doesn’t sell it or swap it for dollars. Cash out, and what you hold goes back to your own wallet.';
 }).catch(() => { /* the page reads fine without it */ });
 mountSupport(document.getElementById('support'));
 mountNav({ current: 'Agents' });

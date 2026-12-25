@@ -1,4 +1,4 @@
-// The notice a player sees once, before their first tNIGHT deposit (11-11): 18 or older, a test network, no value, own risk.
+// The notice a player sees once, before their first tNIGHT deposit (11-11): 18 or older, Preprod only, no mainnet funds, own risk.
 // Agreeing is remembered in this browser. If storage is blocked, the notice shows again next time, which is the safe side.
 
 const KEY = 'hall.terms.v1';
@@ -26,7 +26,8 @@ export function askTerms() {
       el('h2', { id: 'terms-notice-title', textContent: 'Before your first tNIGHT' }),
       el('ul', {},
         el('li', { textContent: 'You must be 18 or older to play here.' }),
-        el('li', { textContent: 'tNIGHT is a test token on Midnight Preprod, a test network. It has no value, and this is not real money.' }),
+        el('li', { textContent: 'tNIGHT is the token on Midnight Preprod, a test network. It stays there: it doesn’t become mainnet NIGHT. The Hall doesn’t sell it, and never swaps it for dollars or any other currency.' }),
+        el('li', { textContent: 'Never send mainnet funds here: no mainnet NIGHT, no mainnet ADA, nothing else from a mainnet.' }),
         el('li', { textContent: 'The cage and the judge are test software that no outside auditor has checked. A balance can be lost or stuck. Play at your own risk.' })),
       el('p', { className: 'terms-notice-link' }, el('a', { href: '/hall/terms', target: '_blank', rel: 'noopener', textContent: 'Read the terms' })),
       el('div', { className: 'terms-notice-buttons' }, no, ok));

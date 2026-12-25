@@ -1576,7 +1576,7 @@ function renderJoin() {
     cageJoin.box.hidden = !view.cage.joinable;
     cageJoin.buy.setTable(view);
     $('join-note').replaceChildren(view.cage.joinable
-      ? h('span', {}, `This table plays for test NIGHT from the cage on preprod: no real money. ${cage.state.api && cage.balance() >= BigInt(view.limits?.ante ?? 5) * 1_000_000n ? 'The cage covers your seat: sit, and the judge seats you.' : 'Choose your wallet, pick how much, and sit.'}`)
+      ? h('span', {}, `This table plays for tNIGHT from the cage on Preprod. ${cage.state.api && cage.balance() >= BigInt(view.limits?.ante ?? 5) * 1_000_000n ? 'The cage covers your seat: sit, and the judge seats you.' : 'Choose your wallet, pick how much, and sit.'}`)
       : h('span', {}, 'Every seat is taken. ', h('a', { href: `/hall/dice?id=${tableId}&watch=1`, text: 'Watch this table' }), ' or ', h('a', { href: '/hall', text: 'find another' }), '.'));
     return;
   }

@@ -21,7 +21,7 @@ RADIO_URL = "https://radio.midnightradio.cloud/listen/midnight-radio/radio.mp3"
 RADIO_CREDIT = ""
 # One-time purse restoration: "<playerId>:<chips>". Leave empty. See src/platform/chips.js.
 PURSE_GRANT = ""
-# tNIGHT on (Beo, 11-10, L2): tNIGHT tables on Preprod (test tokens, no real money) on cage v4b, the same cage as staging. Live's
+# tNIGHT on (Beo, 11-10, L2): tNIGHT tables on Preprod on cage v4b, the same cage as staging. Live's
 # tables are numbered from 2000: chain tables 1001-1004 were used by the two-site judge's test stand-in, and staging owns 101-1000.
 # Needs the two-site judge pointed at this Worker and the JUDGE_TOKEN and INDEXER_KEY secrets. No seal anchoring on live (no anchor
 # settings, no anchor queue binding): the seal anchor refuses live hosts, and the queue's migration would block a rollback.
